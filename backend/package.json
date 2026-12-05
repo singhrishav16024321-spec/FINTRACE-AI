@@ -1,0 +1,19 @@
+{
+  "name": "backend",
+  "version": "1.0.0",
+  "scripts": {
+    "test": "node --test ../tests/phase2.test.js",
+    "test:workspace": "node --env-file-if-exists=.env --test ../tests/workspace.test.js",
+    "start": "node --env-file-if-exists=.env server.js",
+    "import": "node --env-file-if-exists=.env import.js",
+    "import:ieee": "node --env-file-if-exists=.env import-ieee.js",
+    "create-user": "node --env-file-if-exists=.env create-user.js"
+  },
+  "type": "module",
+  "dependencies": {
+    "csv-parse": "^7.0.3",
+    "express": "^5.3.0",
+    "mongodb": "^7.9.1"
+  },
+  "private": true
+}

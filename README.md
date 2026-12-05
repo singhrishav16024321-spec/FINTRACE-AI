@@ -12,8 +12,94 @@ npm.cmd run dev
 
 Open the local URL printed by Vite. Run `npm.cmd run lint` and `npm.cmd run build` to check the source and produce the static build.
 
-## Data
+## Phase 1 dataset preparation
 
-The dashboard uses a fixed, synthetic monitoring dataset ending 26 November 2026 at noon IST. The INR amounts, alert reasons, scores, and transaction histories are illustrative. The case brief is generated locally from that evidence using a template.
+From the repository root with Python 3.10 or later:
 
-The monitoring boundary is `src/monitoring.js`. To connect a production backend, use its reviewed volume, flagged transactions, and trend buckets in the dashboard. Each case needs a transaction ID, counterparty, transfer channel, city, INR amount, timestamp, risk score, flag reason, previous transfer amounts, and recent transfer count. The chart and case summary should use the same evidence. Generate LLM summaries server-side and return the cited transaction IDs or evidence fields alongside the summary.
+```powershell
+python datasets/generate.py
+python tests/validate_dataset.py
+# Optional. First download the ULB dataset from its publisher.
+python datasets/prepare_public.py datasets/raw/creditcardfraud.zip
+```
+
+The Python scripts use the standard library. The frontend and generator share `datasets/config.json` for monitoring dates and periods. To move the snapshot, edit the ISO reference timestamp with an explicit timezone offset, regenerate the CSV, and rebuild or restart the frontend.
+
+| Path | Purpose |
+| --- | --- |
+| `src/` | Existing React overview, queue and investigation views |
+| `backend/`, `ml-service/` | Express/MongoDB import and API, plus a FastAPI environment example |
+| `datasets/raw/`, `datasets/processed/` | Local public source and prepared benchmark |
+| `datasets/synthetic/` | Local generated investigation dataset |
+| `tests/`, `docs/` | Dataset validation and Phase 2 handoff |
+
+See the [dataset schema, audit and results](docs/datasets.md).
+
+## IEEE-CIS dashboard
+
+The default API reads the real, anonymized Vesta training data. From the repository root, start MongoDB, install backend dependencies, and pass your KaggleHub download folder:
+
+```powershell
+npm.cmd --prefix backend ci
+npm.cmd --prefix backend run import:ieee -- 'C:\Users\singh\.cache\kagglehub\competitions\ieee-fraud-detection'
+npm.cmd --prefix backend start
+```
+
+Run `npm.cmd run dev` in another terminal. The importer left-joins `train_identity.csv` to `train_transaction.csv` by transaction ID and stores 590,540 real transactions, including 20,663 historical fraud labels, in a dedicated MongoDB collection. Keep Kaggle files and tokens outside Git.
+
+The dashboard uses elapsed source time and the last observed record as its reference. The longest filter covers all available history. Amounts retain the original units. The flagged queue uses historical fraud labels. **All transactions** lets you browse the entire dataset by period and risk band or look up an exact transaction ID.
+
+### IEEE-CIS risk scores
+
+The independent 0–100 peer-anomaly score adds up to 60 points for unusually large amounts, 20 for an uncommon payment-card network, and 20 for an uncommon device type. It uses only transactions with strictly earlier timestamps. Amounts are compared on a logarithmic scale to earlier payments for the same product code or the overall earlier dataset when product history is sparse. Categorical signals use smoothed frequencies among earlier same-product rows with the relevant field. Each signal requires at least 200 comparable observations. Missing or insufficient evidence contributes zero and is marked unavailable alongside the evidence coverage.
+
+Bands are Low (0–29), Medium (30–59), High (60–79) and Critical (80–100). This explainable heuristic is an anomaly indicator without probability calibration. The historical fraud label is retained separately and never used in scoring. Re-run the IEEE-CIS import to add scores to a previously imported snapshot.
+
+### Investigator sign-in and activity
+
+Create an account once per user with MongoDB running:
+
+```powershell
+npm.cmd --prefix backend run create-user -- admin@fintrace.local "FINTRACE Administrator" admin
+```
+
+Use `investigator` for an investigator account. The command prints the path of a Git-ignored `backend/signin-*.local` file containing the generated sign-in details. Keep that file private. The workspace saves hashed passwords, expiring sessions, and per-user activity in MongoDB. Both roles can use the investigation dashboard. Each user can see their own history, including sign-ins, dashboard navigation, exports, case views, summaries and sign-outs.
+
+### Local AI summaries
+
+Run an OpenAI-compatible inference server on `127.0.0.1:8087` with model alias `qwen2.5`, or set `LLM_BASE_URL` and `LLM_MODEL` in `backend/.env`. Use an API key only if your chosen server requires one. The local workspace setup uses the official llama.cpp release and Qwen2.5-0.5B-Instruct GGUF. Runtime and model files are excluded from Git.
+
+If the runtime and model have already been downloaded into this checkout, start the model from the repository root:
+
+```powershell
+& '.\.llm-runtime\bin\llama-server.exe' --model '.\.llm-runtime\qwen.gguf' --host 127.0.0.1 --port 8087 --alias qwen2.5 --ctx-size 2048 --threads 4 --parallel 1
+```
+
+Open a transaction and select **Generate summary**. The model selects from validated IEEE-CIS case facts, which can include the anomaly score. The brief identifies the model or explicitly labels a factual fallback if inference is unavailable.
+
+With MongoDB, the IEEE-CIS API and the local inference server running, run `npm.cmd --prefix backend run test:workspace` to exercise the full flow with a temporary investigator. Set `FINTRACE_TEST_PORT` to the API port if it differs from 3003.
+
+## Phase 2 synthetic prototype
+
+Use Node.js 24 and Python 3.10 or newer. Start a MongoDB server and use a dedicated project database. The default URI is `mongodb://127.0.0.1:27017/fintrace_ai`. For a different URI, copy `backend/.env.example` to `backend/.env` and edit the URI there. Keep credentials out of the frontend and Git.
+
+From the repository root:
+
+```powershell
+npm.cmd --prefix backend ci
+python datasets/generate.py
+npm.cmd --prefix backend run import
+npm.cmd --prefix backend start
+```
+
+To serve the earlier synthetic prototype instead, set `$env:FINTRACE_SOURCE = 'synthetic'` before starting the backend. The synthetic import validates the complete CSV, calculates prototype risk scores, and builds indexes before replacing its dedicated collection. Repeating that import replaces the snapshot without duplicates.
+
+In another PowerShell window in the repository root, run `npm.cmd run dev` and open the Vite URL. If the API is unavailable, the dashboard offers a retry. For an explicit fixture-only demo session, set `$env:VITE_DATA_MODE = 'demo'` before starting Vite. A static production host must route `/api` to Express. Vite handles that proxy for development and local preview.
+
+| API | Purpose |
+| --- | --- |
+| `GET /api/health` | Snapshot readiness |
+| `GET /api/monitoring?days=7` | Monitored volume, flagged evidence and chart buckets for any supported window |
+| `GET /api/transactions/:id` | Investigation record and risk breakdown |
+
+Run `npm.cmd --prefix backend test` for the scoring and API tests. The API flags transactions at 20 points by default and uses a separate 80-point cutoff for Critical. Scores are deterministic prototype rules. Synthetic fraud labels are retained in storage for possible evaluation and excluded from API responses and scoring inputs. The investigation brief still uses a local template. FastAPI and LLM integration are future work.

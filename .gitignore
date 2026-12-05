@@ -11,6 +11,32 @@ node_modules
 dist
 dist-ssr
 *.local
+.env
+.env.*
+!.env.example
+!.env.*.example
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.npm-cache/
+.mongodb-runtime/
+.mongodb-data/
+.llm-runtime/
+/datasets/raw/*
+/datasets/processed/*
+/datasets/synthetic/*
+!/datasets/raw/.gitkeep
+!/datasets/processed/.gitkeep
+!/datasets/synthetic/.gitkeep
+*.pkl
+*.pickle
+*.joblib
+*.onnx
+*.pt
+*.pth
+*.safetensors
 
 # Editor directories and files
 .vscode/*

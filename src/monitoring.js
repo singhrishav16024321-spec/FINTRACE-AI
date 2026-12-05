@@ -1,9 +1,8 @@
+import config from '../datasets/config.json'
+
 const day = 86_400_000
-export const anchor = Date.parse('2026-11-26T12:00:00+05:30')
-export const windows = [
-  ['24 hours', 1], ['1 week', 7], ['2 weeks', 14],
-  ['1 month', 30], ['3 months', 90], ['1 year', 365],
-]
+export const anchor = Date.parse(config.monitoringReference)
+export const windows = config.windows
 const examples = [
   ['Apex Trading Co.', 'RTGS', 'Mumbai', 485000, 96, 'Unusual amount', 0.08],
   ['Northstar Exports', 'NEFT', 'Delhi', 275000, 91, 'New beneficiary', 0.19],
@@ -58,6 +57,7 @@ export const date = (value, options = { day: '2-digit', month: 'short' }) =>
 export const riskBand = score => score >= 90 ? 'Critical' : score >= 70 ? 'High' : 'Elevated'
 
 export function evidenceFor(record) {
+  if (!record.history.length) return { average: null, ratio: null, percent: null }
   const average = record.history.reduce((total, value) => total + value, 0) / record.history.length
   const ratio = record.amount / average
   const percent = Math.round((ratio - 1) * 100)

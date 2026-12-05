@@ -1,0 +1,26 @@
+{
+  "monitoringReference": "2026-12-02T12:00:00+05:30",
+  "currency": "INR",
+  "flagThreshold": 20,
+  "windows": [
+    ["24 hours", 1], ["1 week", 7], ["2 weeks", 14],
+    ["1 month", 30], ["3 months", 90], ["1 year", 365]
+  ],
+  "riskWeights": {
+    "amount_deviation": 20,
+    "transaction_velocity": 15,
+    "new_device": 10,
+    "geographic_deviation": 10,
+    "unusual_transaction_time": 10,
+    "failed_authentication": 10,
+    "merchant_risk": 10,
+    "suspicious_entity_relationships": 10,
+    "account_age": 5
+  },
+  "riskBands": [
+    {"label": "Low", "min": 0, "max": 29},
+    {"label": "Medium", "min": 30, "max": 59},
+    {"label": "High", "min": 60, "max": 79},
+    {"label": "Critical", "min": 80, "max": 100}
+  ]
+}
