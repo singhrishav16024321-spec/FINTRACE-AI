@@ -2,7 +2,7 @@ const endpoint = process.env.LLM_BASE_URL || 'http://127.0.0.1:8087/v1'
 const model = process.env.LLM_MODEL || 'qwen2.5'
 const amountFormat = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 3 })
 
-export async function summarizeCase(row) {
+export async function summarizeCase(row, cohort) {
   const evidence = [
     { id: 'label', text: row.flagged
       ? 'The IEEE-CIS release labels this transaction as historical fraud.'
@@ -12,6 +12,10 @@ export async function summarizeCase(row) {
     row.product && { id: 'product', text: `The recorded product code was ${row.product}.` },
     row.deviceType && { id: 'device', text: `The recorded device type was ${row.deviceType}.` },
     Number.isFinite(row.risk) && { id: 'risk', text: `The peer-anomaly score was ${row.risk}/100 (${row.band}), based on ${row.riskCoverage} of 3 available signals.` },
+    cohort?.average != null && { id: 'cohort', text: `The anonymized card cohort averaged ${amountFormat.format(cohort.average)} across ${cohort.count} earlier payments in 30 days.` },
+    ...(row.riskComponents || []).filter(item => item.available && item.points > 0).map((item, index) => ({
+      id: 'signal' + index, text: `${item.label} contributed ${item.points}/${item.maximum} points (${item.evidence}).`,
+    })),
   ].filter(Boolean)
   let selected = evidence.slice(1, 4).map(fact => fact.id)
   let ai = false
@@ -34,7 +38,7 @@ export async function summarizeCase(row) {
               items: { type: 'string', enum: evidence.slice(1).map(fact => fact.id) } } } },
         } },
         messages: [
-          { role: 'system', content: 'Select up to three evidence IDs for an investigator reviewing an anonymized payment. Output JSON only, in the form {"ids":["amount","network"]}. Only use IDs from the input. Prefer amount and device if available.' },
+          { role: 'system', content: 'Select up to three evidence IDs explaining what stands out in this payment. Prefer scored anomalies and the cohort baseline when present. Output JSON only, for example {"ids":["risk","signal0","cohort"]}. Only use IDs from the input.' },
           { role: 'user', content: JSON.stringify(evidence.slice(1)) },
         ],
       }),

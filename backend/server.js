@@ -12,7 +12,7 @@ try {
   client = database.client
   const { db } = database
   const auth = await createAuth(db)
-  const sourceRouter = process.env.FINTRACE_SOURCE === 'synthetic' ? undefined : ieeeRouter(db.collection(ieeeCollection), auth.log)
+  const sourceRouter = process.env.FINTRACE_SOURCE === 'synthetic' ? undefined : ieeeRouter(db.collection(ieeeCollection), auth.log, db.collection('ieee_case_reviews'))
   const server = createApp(db.collection(transactions), undefined, sourceRouter, auth).listen(port, host, () => {
     console.log(`FINTRACE API listening at http://${host}:${port}`)
   })

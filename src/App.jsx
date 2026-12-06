@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import riskConfig from '../datasets/config.json'
 import axios from 'axios'
 import {
@@ -8,7 +9,7 @@ import {
 } from 'lucide-react'
 import {
   Area, AreaChart, CartesianGrid, Line, LineChart, ResponsiveContainer,
-  Tooltip, XAxis, YAxis,
+  Tooltip, XAxis, YAxis, Pie, PieChart, Cell,
 } from 'recharts'
 import { date, evidenceFor, money, number, riskBand, windows } from './monitoring'
 import { useMonitoring } from './useMonitoring'
@@ -56,35 +57,35 @@ function CaseTable({ records, onOpen }) {
     <tbody>{records.map(record => <tr key={record.id}>
       <td><button className="record" onClick={() => onOpen(record)}><span className="record-icon"><ArrowDownLeft size={17} /></span><span><strong>{record.name}</strong><small>{record.historical ? relativeTime(record.timestamp) : record.id + ' · ' + date(record.timestamp)}</small></span></button></td>
       <td><span className="rail">{record.rail}</span></td><td className="numeric">{record.historical ? sourceAmount(record.amount) : money(record.amount)}</td>
-      <td>{record.risk == null ? 'Unavailable' : <Risk value={record.risk} band={record.band} />}</td><td>{record.signal}</td>
+      <td>{record.risk == null ? 'Unavailable' : <Risk value={record.risk} band={record.band} />}</td><td>{record.signal}{record.suspectedFraud && <small className="review-label">Investigator flag</small>}</td>
       <td><button className="icon-button" onClick={() => onOpen(record)} aria-label={'Investigate ' + record.id}><ArrowUpRight size={17} /></button></td>
     </tr>)}</tbody>
   </table>{records.length === 0 && <p className="empty">No transactions match your filters.</p>}</div>
 }
 
-function AllTransactions({ days, onOpen }) {
+function AllTransactions({ days, onOpen, priority }) {
   const [filters, setFilters] = useState({ id: '', band: '', page: 1 })
   const [id, setId] = useState('')
   const [state, setState] = useState({})
   const { id: activeId, band, page } = filters
-  const queryKey = JSON.stringify([days, activeId, band, page])
+  const queryKey = JSON.stringify([days, activeId, band, page, priority])
   const result = state.queryKey === queryKey ? state : {}
   useEffect(() => {
     const controller = new AbortController()
-    axios.get('/api/transactions', { params: { days, id: activeId || undefined, band: band || undefined, page }, signal: controller.signal })
+    axios.get('/api/transactions', { params: { days, id: activeId || undefined, band: band || undefined, page, priority }, signal: controller.signal })
       .then(({ data }) => { if (!controller.signal.aborted) setState({ data, queryKey }) })
       .catch(() => { if (!controller.signal.aborted) setState({ error: true, queryKey }) })
     return () => controller.abort()
-  }, [days, activeId, band, page, queryKey])
+  }, [days, activeId, band, page, priority, queryKey])
   const data = result.data
   const pages = data && Math.ceil(data.total / data.pageSize)
   return <section className="panel queue">
-    <div className="panel-heading"><div><h2>All transactions</h2><p>{data ? number(data.total) + ' matching records' : 'Review scored payments across all historical labels.'}</p></div></div>
+    <div className="panel-heading"><div><h2>{priority ? 'Highest scores first' : 'All transactions'}</h2><p>{data ? number(data.total) + ' matching records' : 'Review scored payments across all historical labels.'}</p></div></div>
     <form className="filters" onSubmit={event => { event.preventDefault(); setFilters({ ...filters, id: id.trim(), page: 1 }) }}>
       <label><Search size={16} /><input value={id} onChange={event => setId(event.target.value)} inputMode="numeric" pattern="[0-9]*" maxLength={12} placeholder="Enter transaction ID" aria-label="Transaction ID" /></label>
       <button className="outline">Search</button>
       <label><ListFilter size={16} /><select value={band} onChange={event => setFilters({ ...filters, band: event.target.value, page: 1 })} aria-label="Risk band">
-        <option value="">All risk levels</option>{riskConfig.riskBands.map(item => <option key={item.label}>{item.label}</option>)}
+        <option value="">{priority ? 'High and Critical' : 'All risk levels'}</option>{riskConfig.riskBands.filter(item => !priority || item.min >= 60).map(item => <option key={item.label}>{item.label}</option>)}
       </select></label>
     </form>
     {result.error ? <p role="alert" className="empty">Could not load transactions. Change the filters or refresh the page to retry.</p>
@@ -109,7 +110,7 @@ function CaseSummary({ id }) {
     }
   }
   return <section className="panel case-summary">
-    <div className="panel-heading"><div><h2>Case summary</h2><p>Based on the available IEEE-CIS evidence</p></div><Sparkles size={19} /></div>
+    <div className="panel-heading"><div><h2>AI summary and analysis</h2><p>Based on the available IEEE-CIS evidence</p></div><Sparkles size={19} /></div>
     <div className="case-summary-content">
       {result.data && <div aria-live="polite">
         <span className="demo-tag">{result.data.source === 'llm' ? 'AI-assisted · ' + result.data.model : 'Evidence summary · model unavailable'}</span>
@@ -122,7 +123,73 @@ function CaseSummary({ id }) {
   </section>
 }
 
-function Investigation({ record, onBack, backLabel }) {
+function CohortDetails({ cohort, amount }) {
+  if (!cohort) return <section className="panel"><div className="panel-heading"><h2>30-day transaction amount</h2></div><p className="empty">This payment lacks a complete card fingerprint. A cohort breakdown is unavailable.</p></section>
+  const slices = [
+    { name: 'Selected payment', value: cohort.selected, color: 'var(--violet)' },
+    { name: 'Other high-risk payments', value: cohort.otherHighRisk, color: 'var(--mustard)' },
+    { name: 'Other payments', value: cohort.other, color: 'var(--sage)' },
+  ]
+  const total = slices.reduce((sum, item) => sum + item.value, 0)
+  return <section className="panel">
+    <div className="panel-heading"><div><h2>30-day transaction amount</h2><p>Selected payment and earlier payments in its anonymized card cohort · source units</p></div></div>
+    {total > 0 ? <div className="chart" aria-hidden="true"><ResponsiveContainer width="100%" height="100%"><PieChart>
+      <Pie data={slices} dataKey="value" nameKey="name" innerRadius="48%" outerRadius="86%">
+        {slices.map(item => <Cell key={item.name} fill={item.color} />)}
+      </Pie>
+      <Tooltip formatter={sourceAmount} />
+    </PieChart></ResponsiveContainer></div> : <p className="empty">No positive amounts to chart.</p>}
+    <ul className="activity-list">{slices.map(item => <li key={item.name}><strong>{item.name}</strong><span>{sourceAmount(item.value)} · {total ? (item.value / total * 100).toFixed(1) : '0'}%</span></li>)}
+      <li><strong>Total</strong><span>{sourceAmount(total)}</span></li></ul>
+    <details className="cohort-details"><summary>View account details</summary>
+      <p>Anonymized card cohort {cohort.reference} · {number(cohort.count)} earlier payments in 30 days.</p>
+      <p>{cohort.average === null ? 'No earlier cohort payments are available for comparison.' :
+        `Earlier average: ${sourceAmount(cohort.average)}. The selected amount is ${sourceAmount(Math.abs(amount - cohort.average))} ${amount >= cohort.average ? 'above' : 'below'} that average.`}</p>
+      <p>The dataset supplies shared card attributes. Verified account ownership and the cardholder’s profile are unavailable.</p>
+    </details>
+  </section>
+}
+
+function CasePage({ id, onBack, backLabel, onProfile, onReview }) {
+  const [state, setState] = useState({})
+  const [retry, setRetry] = useState(0)
+  const [review, setReview] = useState({})
+  useEffect(() => {
+    const controller = new AbortController()
+    axios.get('/api/transactions/' + id, { signal: controller.signal })
+      .then(({ data }) => { if (!controller.signal.aborted) setState({ data }) })
+      .catch(() => { if (!controller.signal.aborted) setState({ error: true }) })
+    return () => controller.abort()
+  }, [id, retry])
+  if (!state.data) return <>
+    <button className="back" onClick={onBack}><ArrowLeft size={16} /> {backLabel}</button>
+    <p role="status">{state.error ? 'Could not load this transaction.' : 'Loading investigation…'}</p>
+    {state.error && <button className="text-button" onClick={() => { setState({}); setRetry(retry + 1) }}>Retry</button>}
+  </>
+  const record = state.data
+  const suspected = review.suspected ?? record.suspectedFraud
+  async function toggleReview() {
+    setReview({ suspected, busy: true })
+    try {
+      const { data } = await axios.put('/api/transactions/' + id + '/review', { suspectedFraud: !suspected })
+      setReview({ suspected: data.suspectedFraud })
+      onReview()
+    } catch {
+      setReview({ suspected, error: true })
+    }
+  }
+  return <Investigation record={record} onBack={onBack} backLabel={backLabel}>
+    <div className="filters">
+      <button className="primary" disabled={review.busy} onClick={toggleReview}><Flag size={16} /> {suspected ? 'Clear suspected fraud flag' : 'Flag as suspected fraud'}</button>
+      <button className="outline" onClick={onProfile}>View investigator profile</button>
+      {suspected && <span className="risk critical">Flagged for investigation</span>}
+      {review.error && <p role="alert" className="form-error">Could not save the flag. Please retry.</p>}
+    </div>
+    <CohortDetails cohort={record.cohort} amount={record.amount} />
+  </Investigation>
+}
+
+function Investigation({ record, onBack, backLabel, children }) {
   if (record.historical) return <>
     <button className="back" onClick={onBack}><ArrowLeft size={16} /> {backLabel}</button>
     <div className="page-heading"><div><h1>{record.name}</h1><p>{relativeTime(record.timestamp)} · IEEE-CIS / Vesta</p></div><span className="risk critical">{record.signal}</span></div>
@@ -141,6 +208,7 @@ function Investigation({ record, onBack, backLabel }) {
       </section>
       <CaseSummary key={record.id} id={record.id} />
     </div>
+    {children}
   </>
   const { average, ratio, percent } = evidenceFor(record)
   const history = record.history.map((amount, index) => ({ label: 'Prior ' + (index + 1), amount }))
@@ -186,7 +254,11 @@ function exportRows(rows) {
 }
 
 export default function App({ user, onSignOut }) {
-  const [view, setView] = useState('home')
+  const navigate = useNavigate()
+  const location = useLocation()
+  const caseId = /^\/investigations\/(\d+)$/.exec(location.pathname)?.[1]
+  const [workspaceView, setView] = useState('home')
+  const view = caseId ? 'detail' : workspaceView
   const [days, setDays] = useState(7)
   const [selected, setSelected] = useState(null)
   const [query, setQuery] = useState('')
@@ -194,9 +266,8 @@ export default function App({ user, onSignOut }) {
   const [page, setPage] = useState(0)
   const [actionError, setActionError] = useState('')
   const [returnView, setReturnView] = useState('queue')
-  const pendingCase = useRef()
   const { records, volume, trend, reference, criticalThreshold, critical: historicalCritical, source, windows: sourceWindows, status, retry } = useMonitoring(days)
-  const historical = source === 'ieee-cis' || selected?.historical === true
+  const historical = source === 'ieee-cis' || Boolean(caseId)
   const critical = records.filter(record => record.risk >= criticalThreshold)
   const exposure = records.reduce((total, record) => total + record.amount, 0)
   const filtered = records.filter(record => (band === 'All risk levels' || (record.band || riskBand(record.risk)) === band) &&
@@ -208,7 +279,7 @@ export default function App({ user, onSignOut }) {
   const availableWindows = sourceWindows || windows
   const period = availableWindows.find(([, value]) => value === days)[0]
   const go = next => {
-    pendingCase.current?.abort()
+    if (caseId) navigate('/')
     setActionError('')
     setSelected(null)
     setView(next)
@@ -216,23 +287,16 @@ export default function App({ user, onSignOut }) {
     if (next === 'queue') track('Opened flagged transactions')
     window.scrollTo(0, 0)
   }
-  const open = async record => {
-    pendingCase.current?.abort()
-    const controller = new AbortController()
-    pendingCase.current = controller
+  const open = record => {
     setActionError('')
-    try {
-      const id = typeof record === 'string' ? record : record.id
-      const current = typeof record === 'string' || record.historical
-        ? (await axios.get('/api/transactions/' + encodeURIComponent(id), { signal: controller.signal })).data : record
-      if (controller.signal.aborted) return
-      setReturnView(['history', 'all'].includes(view) ? view : 'queue')
-      setSelected(current)
+    setReturnView(['history', 'all', 'high'].includes(view) ? view : 'queue')
+    if (typeof record === 'string' || record.historical) {
+      navigate('/investigations/' + encodeURIComponent(typeof record === 'string' ? record : record.id))
+    } else {
+      setSelected(record)
       setView('detail')
-      window.scrollTo(0, 0)
-    } catch {
-      if (!controller.signal.aborted) setActionError('Could not open that transaction. Please retry.')
     }
+    window.scrollTo(0, 0)
   }
   const metrics = [
     [Activity, 'Monitored transactions', number(volume), historical ? 'IEEE-CIS transaction volume' : 'Synthetic transfer volume', 'green'],
@@ -250,13 +314,14 @@ export default function App({ user, onSignOut }) {
         <button className={view === 'overview' ? 'active' : ''} aria-current={view === 'overview' ? 'page' : undefined} onClick={() => go('overview')}><LayoutDashboard size={18} /> Risk overview</button>
         <button className={view === 'queue' || view === 'detail' ? 'active' : ''} aria-current={view === 'queue' ? 'page' : undefined} onClick={() => go('queue')}><Flag size={18} /> Flagged transactions</button>
         {historical && <button className={view === 'all' ? 'active' : ''} aria-current={view === 'all' ? 'page' : undefined} onClick={() => go('all')}><Activity size={18} /> All transactions</button>}
+        {historical && <button className={view === 'high' ? 'active' : ''} aria-current={view === 'high' ? 'page' : undefined} onClick={() => { setDays(365); go('high') }}><ShieldAlert size={18} /> High-risk cases</button>}
         <button className={view === 'history' ? 'active' : ''} aria-current={view === 'history' ? 'page' : undefined} onClick={() => go('history')}><HistoryIcon size={18} /> Activity history</button>
         <button onClick={() => onSignOut().catch(() => setActionError('Could not sign out. Please retry.'))}><LogOut size={18} /> Sign out</button>
       </nav>
       <div className="side-footer"><ShieldCheck size={19} /><span><strong>Analyst workspace</strong><small>{historical ? 'IEEE-CIS / Vesta' : 'Transaction monitoring'}</small></span></div>
     </aside>
     <main>
-      <header className="toolbar"><div className="breadcrumb">Workspace <ChevronDown size={13} /> <strong>{({ home: 'Home', history: 'Activity history', overview: 'Risk overview', queue: 'Flagged transactions', all: 'All transactions' })[view] || selected?.id}</strong></div><span className="demo-tag"><i /> {historical ? 'IEEE-CIS · Historical' : status === 'api' ? 'MongoDB · Synthetic' : status === 'loading' ? 'Connecting' : status === 'error' ? 'API unavailable' : 'Demo data'}</span></header>
+      <header className="toolbar"><div className="breadcrumb">Workspace <ChevronDown size={13} /> <strong>{({ home: 'Home', history: 'Activity history', overview: 'Risk overview', queue: 'Flagged transactions', all: 'All transactions', high: 'High-risk cases' })[view] || caseId || selected?.id}</strong></div><span className="demo-tag"><i /> {historical ? 'IEEE-CIS · Historical' : status === 'api' ? 'MongoDB · Synthetic' : status === 'loading' ? 'Connecting' : status === 'error' ? 'API unavailable' : 'Demo data'}</span></header>
       <div className="content">
         {actionError && <p role="alert" className="form-error">{actionError}</p>}
         {view === 'home' ? <>
@@ -268,14 +333,15 @@ export default function App({ user, onSignOut }) {
         </> : view === 'history' ? <>
           <div className="page-heading"><div><h1>Activity history</h1><p>Review actions recorded for your account.</p></div></div>
           <History onOpen={open} />
-        </> : view === 'detail' ? <Investigation record={selected} onBack={() => go(returnView)} backLabel={({ history: 'Activity history', all: 'All transactions' })[returnView] || 'Flagged transactions'} /> : <>
+        </> : caseId ? <CasePage key={caseId} id={caseId} onBack={() => go(returnView)} onProfile={() => go('home')} onReview={retry} backLabel={({ history: 'Activity history', all: 'All transactions', high: 'High-risk cases' })[returnView] || 'Flagged transactions'} />
+        : view === 'detail' ? <Investigation record={selected} onBack={() => go(returnView)} backLabel="Flagged transactions" /> : <>
           <div className="page-heading">
-            <div><h1>{view === 'overview' ? 'Risk overview' : view === 'all' ? 'All transactions' : 'Flagged transactions'}</h1><p>{view === 'overview' ? 'Monitor payment activity and investigate suspicious transfers.' : 'Review transfer scores and open the underlying evidence.'}</p></div>
-            {view !== 'all' && <button className="outline" disabled={(view === 'queue' ? filtered : records).length === 0} onClick={() => { exportRows(view === 'queue' ? filtered : records); track('Exported flagged transactions') }}><Download size={16} /> Export CSV</button>}
+            <div><h1>{({ overview: 'Risk overview', all: 'All transactions', high: 'High-risk cases' })[view] || 'Flagged transactions'}</h1><p>{view === 'overview' ? 'Monitor payment activity and investigate suspicious transfers.' : 'Review transfer scores and open the underlying evidence.'}</p></div>
+            {!['all', 'high'].includes(view) && <button className="outline" disabled={(view === 'queue' ? filtered : records).length === 0} onClick={() => { exportRows(view === 'queue' ? filtered : records); track('Exported flagged transactions') }}><Download size={16} /> Export CSV</button>}
           </div>
           <div className="period-bar"><span><CalendarDays size={17} /> Monitoring period</span><div className="periods" aria-label="Monitoring period">{availableWindows.map(([label, value]) =>
-            <button key={value} aria-pressed={value === days} onClick={() => { setDays(value); setPage(0); setBand('All risk levels'); setQuery(''); if (view !== 'all') go('queue') }}>{label}</button>)}</div><small>{historical ? 'Snapshot ends ' + relativeTime(reference) : status !== 'error' && status !== 'loading' ? 'As of ' + date(reference, { day: '2-digit', month: 'short', year: 'numeric' }) + ' IST' : ''}</small></div>
-          {view === 'all' ? <AllTransactions key={days} days={days} onOpen={open} />
+            <button key={value} aria-pressed={value === days} onClick={() => { setDays(value); setPage(0); setBand('All risk levels'); setQuery(''); if (!['all', 'high'].includes(view)) go('queue') }}>{label}</button>)}</div><small>{historical ? 'Snapshot ends ' + relativeTime(reference) : status !== 'error' && status !== 'loading' ? 'As of ' + date(reference, { day: '2-digit', month: 'short', year: 'numeric' }) + ' IST' : ''}</small></div>
+          {['all', 'high'].includes(view) ? <AllTransactions key={view + days} days={days} onOpen={open} priority={view === 'high' ? 'high' : undefined} />
           : status === 'error' ? <p className="empty" role="status">API unavailable. <button className="text-button" onClick={() => { setBand('All risk levels'); setPage(0); retry() }}>Retry API</button></p>
           : status === 'loading' ? <p className="empty" role="status">Loading monitoring data…</p> : <>
           {view === 'overview' ? <>

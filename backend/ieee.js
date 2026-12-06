@@ -19,10 +19,22 @@ function present(row) {
   }
 }
 
-export function ieeeRouter(collection, log) {
+export function ieeeRouter(collection, log, reviews) {
   const router = express.Router()
   const options = { projection: { timestamp: 1, _id: 0 } }
   const latest = () => collection.findOne({}, { ...options, sort: { timestamp: -1 } })
+  async function cohortHistory(row) {
+    if (!row.cohort) return null
+    const [prior] = await collection.aggregate([
+      { $match: { cohort: row.cohort, timestamp: { $gte: row.timestamp - 30 * day, $lt: row.timestamp } } },
+      { $group: { _id: null, count: { $sum: 1 }, total: { $sum: '$amount' },
+        highRisk: { $sum: { $cond: [{ $gte: ['$risk', 60] }, '$amount', 0] } } } },
+    ]).toArray()
+    return { reference: row.cohort.slice(0, 12), count: prior?.count ?? 0,
+      selected: row.amount, otherHighRisk: prior?.highRisk ?? 0,
+      other: Math.max(0, (prior?.total ?? 0) - (prior?.highRisk ?? 0)),
+      average: prior ? prior.total / prior.count : null }
+  }
   async function period(days) {
     if (!windows.some(([, duration]) => duration === days)) return null
     const last = await latest()
@@ -43,33 +55,42 @@ export function ieeeRouter(collection, log) {
     }
     const { start, reference, scope, empty } = await period(days)
     if (empty) return response.status(503).json({ error: 'Import the IEEE-CIS training records first.' })
+    const marked = reviews ? await reviews.find({ suspectedFraud: true }, { projection: { _id: 1 } }).toArray() : []
+    const markedIds = new Set(marked.map(row => row._id))
+    const flaggedQuery = marked.length
+      ? { ...scope, $or: [{ flagged: true }, { id: { $in: [...markedIds] } }] }
+      : { ...scope, flagged: true }
     const [volume, flagged, critical] = await Promise.all([
       collection.countDocuments(scope),
-      collection.find({ ...scope, flagged: true }).sort({ timestamp: -1, id: 1 }).toArray(),
+      collection.find(flaggedQuery).sort({ timestamp: -1, id: 1 }).toArray(),
       collection.countDocuments({ ...scope, band: 'Critical' }),
     ])
     const count = days === 1 ? 12 : Math.min(days, 14)
     const width = (reference - start) / count
     const trend = Array.from({ length: count }, (_, index) => ({ end: start + (index + 1) * width, flagged: 0 }))
     for (const row of flagged) trend[Math.min(count - 1, Math.ceil((row.timestamp - start) / width) - 1)].flagged++
-    response.json({ source: 'ieee-cis', windows, reference, volume, critical, trend, records: flagged.map(present) })
+    response.json({ source: 'ieee-cis', windows, reference, volume, critical, trend,
+      records: flagged.map(row => ({ ...present(row), suspectedFraud: markedIds.has(row.id) })) })
   })
   router.get('/transactions', async (request, response) => {
-    const { days, page = '1', band, id } = request.query
+    const { days, page = '1', band, id, priority } = request.query
     const index = Number(page)
     if (typeof days !== 'string' || typeof page !== 'string' || !Number.isInteger(index) ||
         index < 1 || index > 50_000 || (band && !config.riskBands.some(item => item.label === band)) ||
+        (priority !== undefined && priority !== 'high') ||
         (id && (typeof id !== 'string' || !/^\d{1,12}$/.test(id)))) {
       return response.status(400).json({ error: 'Choose a valid period, page, risk band, or numeric transaction ID.' })
     }
     const range = await period(Number(days))
     if (!range) return response.status(400).json({ error: 'Choose a supported monitoring period.' })
     if (range.empty) return response.status(503).json({ error: 'Import the IEEE-CIS training records first.' })
-    const query = { ...range.scope, ...(band ? { band } : {}), ...(id ? { id } : {}) }
+    const query = { ...range.scope, ...(band ? { band } : {}), ...(id ? { id } : {}),
+      ...(priority ? { risk: { $gte: 60 } } : {}) }
+    const sort = priority ? { risk: -1, timestamp: -1, id: 1 } : { timestamp: -1, id: 1 }
     const pageSize = 12
     const [total, rows] = await Promise.all([
       collection.countDocuments(query),
-      collection.find(query).sort({ timestamp: -1, id: 1 }).skip((index - 1) * pageSize).limit(pageSize).toArray(),
+      collection.find(query).sort(sort).skip((index - 1) * pageSize).limit(pageSize).toArray(),
     ])
     response.json({ total, page: index, pageSize, records: rows.map(present) })
   })
@@ -77,13 +98,24 @@ export function ieeeRouter(collection, log) {
     const row = await collection.findOne({ id: request.params.id })
     if (!row) return response.status(404).json({ error: 'Transaction not found.' })
     if (log) await log(request.user, 'Viewed transaction', row.id)
-    response.json(present(row))
+    const [cohort, review] = await Promise.all([cohortHistory(row), reviews?.findOne({ _id: row.id })])
+    response.json({ ...present(row), cohort, suspectedFraud: review?.suspectedFraud === true })
+  })
+  router.put('/transactions/:id/review', express.json({ limit: '2kb' }), async (request, response) => {
+    if (!reviews) return response.sendStatus(503)
+    if (typeof request.body?.suspectedFraud !== 'boolean') return response.sendStatus(400)
+    const row = await collection.findOne({ id: request.params.id }, { projection: { id: 1 } })
+    if (!row) return response.sendStatus(404)
+    const { suspectedFraud } = request.body
+    await reviews.updateOne({ _id: row.id }, { $set: { suspectedFraud, updatedAt: new Date(), reviewerId: request.user._id } }, { upsert: true })
+    if (log) await log(request.user, suspectedFraud ? 'Flagged suspected fraud' : 'Cleared suspected fraud flag', row.id)
+    response.json({ suspectedFraud })
   })
   router.post('/transactions/:id/summary', async (request, response) => {
     if (!request.is('application/json')) return response.sendStatus(415)
     const row = await collection.findOne({ id: request.params.id })
     if (!row) return response.status(404).json({ error: 'Transaction not found.' })
-    const summary = await summarizeCase(row)
+    const summary = await summarizeCase(row, await cohortHistory(row))
     if (log) await log(request.user, summary.source === 'llm' ? 'Generated AI summary' : 'Generated evidence summary', row.id)
     response.json(summary)
   })

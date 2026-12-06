@@ -32,7 +32,7 @@ test('IEEE-CIS workspace signs in, summarizes a case, records activity and signs
     assert.equal((await (await get('/auth/me', cookie)).json()).user.role, 'investigator')
     assert.equal((await post('/auth/activity', { action: 'Opened risk overview' }, cookie)).status, 204)
     const monitoring = await (await get('/monitoring?days=7', cookie)).json()
-    assert.equal(monitoring.records.length, 747)
+    assert.equal(monitoring.records.filter(row => row.signal === 'Historical fraud label').length, 747)
     const id = monitoring.records[0].id
     const detail = await (await get('/transactions/' + id, cookie)).json()
     assert(Number.isInteger(detail.risk) && detail.risk >= 0 && detail.risk <= 100)
@@ -44,6 +44,18 @@ test('IEEE-CIS workspace signs in, summarizes a case, records activity and signs
     const lookup = await (await get('/transactions?days=365&id=' + id, cookie)).json()
     assert.equal(lookup.total, 1)
     assert.equal(lookup.records[0].risk, detail.risk)
+    const priority = await (await get('/transactions?days=365&priority=high', cookie)).json()
+    assert(priority.total > 0)
+    assert(priority.records.every((row, index) => row.risk >= 60 && (!index || row.risk <= priority.records[index - 1].risk)))
+    let highCase
+    for (const row of priority.records) {
+      const candidate = await (await get('/transactions/' + row.id, cookie)).json()
+      assert.equal(candidate.risk, row.risk)
+      if (candidate.cohort) { highCase = candidate; break }
+    }
+    assert(highCase?.cohort)
+    assert.equal(highCase.cohort.selected, highCase.amount)
+    assert(highCase.cohort.other >= 0 && highCase.cohort.otherHighRisk >= 0)
     const summaryResponse = await post('/transactions/' + id + '/summary', {}, cookie)
     assert.equal(summaryResponse.status, 200)
     const summary = await summaryResponse.json()

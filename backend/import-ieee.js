@@ -1,5 +1,5 @@
 import { createReadStream } from 'node:fs'
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import { parse } from 'csv-parse'
 import { connectDatabase } from './db.js'
@@ -39,7 +39,9 @@ async function main() {
       if (device) matched++
       const evidence = { id, timestamp: seconds * 1000, amount,
         product: row.ProductCD || null, network: row.card4 || null, cardType: row.card6 || null, ...device }
-      batch.push({ ...evidence, ...score(evidence), flagged: label === '1' })
+      const card = [row.card1, row.card2, row.card3, row.card4, row.card5, row.card6]
+      const cohort = card.every(Boolean) ? createHash('sha256').update(JSON.stringify(card)).digest('hex') : null
+      batch.push({ ...evidence, ...score(evidence), flagged: label === '1', cohort })
       total++
       if (label === '1') flagged++
       if (batch.length === 5000) {
@@ -52,6 +54,8 @@ async function main() {
     await stage.createIndex({ timestamp: -1 })
     await stage.createIndex({ flagged: 1, timestamp: -1 })
     await stage.createIndex({ band: 1, timestamp: -1, id: 1 })
+    await stage.createIndex({ risk: -1, timestamp: -1, id: 1 })
+    await stage.createIndex({ cohort: 1, timestamp: 1 })
     if (!idIndex) throw new Error('Transaction index missing')
     await stage.rename(ieeeCollection, { dropTarget: true })
     console.log(JSON.stringify({ total, flagged, matched }))

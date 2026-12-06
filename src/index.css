@@ -219,6 +219,9 @@ footer { display: flex; justify-content: space-between; gap: 12px; padding: 17px
 .case-summary-content p { margin: 10px 0; font-size: .85rem; line-height: 1.55; }
 .case-summary-content .summary-limit { color: var(--muted); font-size: .77rem; }
 .case-summary-content .primary { margin-top: 7px; }
+.cohort-details { padding-top: 14px; }
+.cohort-details p { margin-top: 7px; line-height: 1.5; }
+.review-label { display: block; color: var(--violet); margin-top: 3px; }
 @media (max-width: 900px) { .sidebar nav { flex-wrap: wrap; } }
 @media (max-width: 670px) {
   .signin { grid-template-columns: minmax(0, 1fr); align-content: start; }
