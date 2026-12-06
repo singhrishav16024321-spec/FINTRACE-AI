@@ -69,6 +69,8 @@ npm.cmd --prefix backend run create-user -- admin@fintrace.local "FINTRACE Admin
 
 Use `investigator` for an investigator account. The command prints the path of a Git-ignored `backend/signin-*.local` file containing the generated sign-in details. Keep that file private. The workspace saves hashed passwords, expiring sessions, and per-user activity in MongoDB. Both roles can use the investigation dashboard. Each user can see their own history, including sign-ins, dashboard navigation, exports, case views, summaries and sign-outs.
 
+Successful sign-in opens **Risk Overview**, the signed-in **Home** page. Open **Settings** to see your investigator profile and account details.
+
 ### Local AI summaries
 
 Run an OpenAI-compatible inference server on `127.0.0.1:8087` with model alias `qwen2.5`, or set `LLM_BASE_URL` and `LLM_MODEL` in `backend/.env`. Use an API key only if your chosen server requires one. The local workspace setup uses the official llama.cpp release and Qwen2.5-0.5B-Instruct GGUF. Runtime and model files are excluded from Git.

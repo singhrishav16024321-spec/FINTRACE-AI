@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import axios from 'axios'
 import { ArrowRight, Clock3, Pause, Play, ShieldCheck, Workflow } from 'lucide-react'
 import { displayDate } from './workspaceActivity'
@@ -98,6 +99,7 @@ function SignIn({ onSignIn }) {
 }
 
 export default function Workspace({ dashboard: Dashboard }) {
+  const navigate = useNavigate()
   const [state, setState] = useState({ loading: true })
   const [attempt, setAttempt] = useState(0)
   useEffect(() => {
@@ -115,7 +117,10 @@ export default function Workspace({ dashboard: Dashboard }) {
   }, [attempt])
   if (state.loading) return <main className="content"><p role="status">Checking your session…</p></main>
   if (state.error) return <main className="content"><p role="alert">The workspace API is unavailable.</p><button className="text-button" onClick={() => { setState({ loading: true }); setAttempt(attempt + 1) }}>Retry connection</button></main>
-  if (!state.user) return <SignIn onSignIn={user => setState({ user })} />
+  if (!state.user) return <SignIn onSignIn={user => {
+    navigate('/', { replace: true })
+    setState({ user })
+  }} />
   return <Dashboard user={state.user} onSignOut={async () => {
     await axios.post('/api/auth/logout', {})
     setState({})

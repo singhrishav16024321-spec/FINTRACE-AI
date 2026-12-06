@@ -5,8 +5,8 @@ import riskConfig from '../datasets/config.json'
 import axios from 'axios'
 import {
   Activity, ArrowDownLeft, ArrowLeft, ArrowRight, ArrowUpRight, CalendarDays,
-  ChevronDown, Download, Flag, IndianRupee, LayoutDashboard, ListFilter, Search,
-  ShieldCheck, ShieldAlert, Sparkles, Workflow, House, History as HistoryIcon, LogOut,
+  ChevronDown, Download, Flag, IndianRupee, ListFilter, Search,
+  ShieldCheck, ShieldAlert, Sparkles, Workflow, House, Settings, History as HistoryIcon, LogOut,
 } from 'lucide-react'
 import {
   Area, AreaChart, CartesianGrid, Line, LineChart, ResponsiveContainer,
@@ -324,7 +324,7 @@ export default function App({ user, onSignOut }) {
   const navigate = useNavigate()
   const location = useLocation()
   const caseId = /^\/investigations\/(\d+)$/.exec(location.pathname)?.[1]
-  const [workspaceView, setView] = useState('home')
+  const [workspaceView, setView] = useState('overview')
   const view = caseId ? 'detail' : workspaceView
   const [days, setDays] = useState(7)
   const [selected, setSelected] = useState(null)
@@ -379,25 +379,25 @@ export default function App({ user, onSignOut }) {
 
   return <div className="shell">
     <aside className="sidebar">
-      <button className="brand" onClick={() => go('home')}><span className="brand-icon"><Workflow size={24} /></span><span>FINTRACE<span className="brand-ai">AI</span><small>Financial Intelligence</small></span></button>
+      <button className="brand" onClick={() => go('overview')}><span className="brand-icon"><Workflow size={24} /></span><span>FINTRACE<span className="brand-ai">AI</span><small>Financial Intelligence</small></span></button>
       <nav aria-label="Workspace">
         <span className="nav-caption">Workspace</span>
-        <button className={view === 'home' ? 'active' : ''} aria-current={view === 'home' ? 'page' : undefined} onClick={() => go('home')}><House size={18} /> Home</button>
-        <button className={view === 'overview' ? 'active' : ''} aria-current={view === 'overview' ? 'page' : undefined} onClick={() => go('overview')}><LayoutDashboard size={18} /> Risk overview</button>
+        <button className={view === 'overview' ? 'active' : ''} aria-current={view === 'overview' ? 'page' : undefined} onClick={() => go('overview')}><House size={18} /> Home</button>
         <button className={view === 'queue' || view === 'detail' ? 'active' : ''} aria-current={view === 'queue' ? 'page' : undefined} onClick={() => go('queue')}><Flag size={18} /> Flagged transactions</button>
         {historical && <button className={view === 'all' ? 'active' : ''} aria-current={view === 'all' ? 'page' : undefined} onClick={() => go('all')}><Activity size={18} /> All transactions</button>}
         {historical && <button className={view === 'high' ? 'active' : ''} aria-current={view === 'high' ? 'page' : undefined} onClick={() => { setDays(365); go('high') }}><ShieldAlert size={18} /> High-risk cases</button>}
         <button className={view === 'history' ? 'active' : ''} aria-current={view === 'history' ? 'page' : undefined} onClick={() => go('history')}><HistoryIcon size={18} /> Activity history</button>
+        <button className={view === 'settings' ? 'active' : ''} aria-current={view === 'settings' ? 'page' : undefined} onClick={() => go('settings')}><Settings size={18} /> Settings</button>
         <button onClick={() => onSignOut().catch(() => setActionError('Could not sign out. Please retry.'))}><LogOut size={18} /> Sign out</button>
       </nav>
       <div className="side-footer"><ShieldCheck size={19} /><span><strong>Analyst workspace</strong><small>{historical ? 'IEEE-CIS / Vesta' : 'Transaction monitoring'}</small></span></div>
     </aside>
     <main>
-      <header className="toolbar"><div className="breadcrumb">Workspace <ChevronDown size={13} /> <strong>{({ home: 'Home', history: 'Activity history', overview: 'Risk overview', queue: 'Flagged transactions', all: 'All transactions', high: 'High-risk cases' })[view] || caseId || selected?.id}</strong></div><span className="demo-tag"><i /> {historical ? 'IEEE-CIS · Historical' : status === 'api' ? 'MongoDB · Synthetic' : status === 'loading' ? 'Connecting' : status === 'error' ? 'API unavailable' : 'Demo data'}</span></header>
+      <header className="toolbar"><div className="breadcrumb">Workspace <ChevronDown size={13} /> <strong>{({ settings: 'Settings', history: 'Activity history', overview: 'Risk overview', queue: 'Flagged transactions', all: 'All transactions', high: 'High-risk cases' })[view] || caseId || selected?.id}</strong></div><span className="demo-tag"><i /> {historical ? 'IEEE-CIS · Historical' : status === 'api' ? 'MongoDB · Synthetic' : status === 'loading' ? 'Connecting' : status === 'error' ? 'API unavailable' : 'Demo data'}</span></header>
       <div className="content">
         {actionError && <p role="alert" className="form-error">{actionError}</p>}
-        {view === 'home' ? <>
-          <div className="page-heading"><div><h1>Investigator home</h1><p>Open the risk dashboard or check your account activity.</p></div><button className="primary" onClick={() => go('overview')}>Open risk dashboard <ArrowRight size={16} /></button></div>
+        {view === 'settings' ? <>
+          <div className="page-heading"><div><h1>Settings</h1><p>View your investigator account details.</p></div></div>
           <section className="panel account-panel"><div className="panel-heading"><div><h2>Account details</h2><p>Your FINTRACE workspace profile</p></div><ShieldCheck size={20} /></div>
             <dl className="profile-grid"><div><dt>Name</dt><dd>{user.name}</dd></div><div><dt>Email</dt><dd>{user.email}</dd></div><div><dt>Role</dt><dd>{user.role === 'admin' ? 'Administrator' : 'Investigator'}</dd></div><div><dt>Account created</dt><dd>{displayDate(user.createdAt)} IST</dd></div></dl>
             <button className="text-button profile-history" onClick={() => go('history')}>View activity history <ArrowRight size={16} /></button>
