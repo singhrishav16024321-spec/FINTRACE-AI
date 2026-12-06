@@ -32,6 +32,11 @@ body { margin: 0; min-width: 320px; }
 button, input, select { font: inherit; }
 button { cursor: pointer; }
 button:disabled { opacity: .48; cursor: default; }
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  button:enabled, summary { transition: transform 145ms ease-out; }
+  button:enabled:hover, summary:hover { transform: translateY(-2px); }
+  button:enabled:active, summary:active { transform: translateY(0); }
+}
 button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px solid var(--violet); outline-offset: 3px; }
 ::selection { background: var(--lime); color: var(--ink); }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -204,6 +209,44 @@ footer { display: flex; justify-content: space-between; gap: 12px; padding: 17px
 .sidebar button:focus-visible { outline-color: var(--lime); }
 .primary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 14px; color: var(--ink); background: var(--lime); border: 1px solid var(--olive); border-radius: 8px; font-size: .82rem; font-weight: 700; }
 .signin-form .primary { min-height: 44px; border-color: transparent; }
+.signin-artwork {
+  grid-column: 1 / -1;
+  margin-inline: calc(-1 * clamp(24px, 6vw, 92px));
+  margin-bottom: calc(-1 * clamp(24px, 6vw, 92px));
+  height: clamp(220px, 36vw, 490px);
+  position: relative;
+  overflow: clip;
+  pointer-events: none;
+  align-self: end;
+}
+.signin-artwork img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 43%;
+}
+.signin-artwork::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom, var(--ink), transparent 25%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .signin-artwork img {
+    animation: artwork-reveal 760ms cubic-bezier(.16, 1, .3, 1) both;
+  }
+  @supports (animation-timeline: view()) {
+    .signin-artwork img {
+      animation-timeline: view();
+      animation-range: entry 0% entry 85%;
+    }
+  }
+  @keyframes artwork-reveal {
+    from { transform: scale(1.08); clip-path: inset(12% 0 0); opacity: .58; }
+    to { transform: scale(1); clip-path: inset(0); opacity: 1; }
+  }
+}
 .primary:hover:not(:disabled) { background: var(--lime-hover); }
 .form-error { color: var(--violet); font-size: .83rem; margin-bottom: 10px; }
 .account-panel { max-width: 850px; }

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import axios from 'axios'
 import { ArrowRight, Clock3, ShieldCheck, Workflow } from 'lucide-react'
 import { displayDate } from './workspaceActivity'
+import landingArtwork from './assets/landing-artwork.jpg'
 
 export function History({ onOpen }) {
   const [state, setState] = useState({})
@@ -58,6 +59,9 @@ function SignIn({ onSignIn }) {
         <button className="primary" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'} <ArrowRight size={17} /></button>
       </form>
     </section>
+    <div className="signin-artwork" aria-hidden="true">
+      <img src={landingArtwork} alt="" width="736" height="414" decoding="async" />
+    </div>
   </main>
 }
 
