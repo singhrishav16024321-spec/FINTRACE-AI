@@ -21,9 +21,10 @@ function caseRecord(row) {
   }
 }
 
-export function createApp(collection, allowedOrigin = process.env.FRONTEND_ORIGIN, sourceRouter, auth) {
+export function createApp(collection, allowedOrigin = process.env.FRONTEND_ORIGIN, sourceRouter, auth, frontendDirectory) {
   const app = express()
   app.disable('x-powered-by')
+  app.get('/healthz', (_request, response) => response.json({ ready: true }))
   app.use('/api', (request, response, next) => {
     if (allowedOrigin && request.get('Origin') === allowedOrigin) {
       response.set('Access-Control-Allow-Origin', allowedOrigin).vary('Origin')
@@ -78,6 +79,12 @@ export function createApp(collection, allowedOrigin = process.env.FRONTEND_ORIGI
   })
 
   app.use('/api', (_request, response) => response.status(404).json({ error: 'API endpoint not found.' }))
+  if (frontendDirectory) {
+    app.use(express.static(frontendDirectory, { index: false }))
+    app.get(['/', '/investigations/:id'], (_request, response) => {
+      response.set('Cache-Control', 'no-cache').sendFile('index.html', { root: frontendDirectory })
+    })
+  }
   app.use((error, _request, response, _next) => {
     console.error('API request failed:', error.name)
     response.status(503).json({ error: 'Monitoring data is temporarily unavailable.' })

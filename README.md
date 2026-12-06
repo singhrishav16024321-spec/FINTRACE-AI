@@ -12,6 +12,30 @@ npm.cmd run dev
 
 Open the local URL printed by Vite. Run `npm.cmd run lint` and `npm.cmd run build` to check the source and produce the static build.
 
+## Deploy a public demo on Render
+
+Create a MongoDB Atlas database and a database user. Allow the local machine during setup and the Render service's outbound IP ranges for ongoing access. Include the database name, such as `fintrace_ai`, in the Atlas URI. Store it as `MONGODB_URI` in the ignored `backend/.env` for local setup.
+
+From the repository root, seed the public-demo database:
+
+```powershell
+npm.cmd --prefix backend ci
+python datasets/generate.py
+npm.cmd --prefix backend run import
+npm.cmd --prefix backend run create-user -- demo@fintrace.local "Demo Investigator" investigator
+```
+
+Create a **Web Service** in Render, connect FINTRACE-AI's `main` branch, and leave **Root Directory** blank.
+
+| Render setting | Value |
+| --- | --- |
+| Build Command | `npm ci --include=dev && npm run build && npm --prefix backend ci --omit=dev` |
+| Start Command | `npm --prefix backend start` |
+| Health Check Path | `/healthz` |
+| Environment | `NODE_VERSION=24`, `HOST=0.0.0.0`, `SERVE_FRONTEND=true`, `SECURE_COOKIES=true`, `FINTRACE_SOURCE=synthetic`, and your Atlas `MONGODB_URI` |
+
+The public demo uses the synthetic dashboard and rule-based briefs. Keep Kaggle's IEEE-CIS files and records out of the public deployment unless you have permission to share them with its intended audience. See [the IEEE-CIS competition rules](https://www.kaggle.com/competitions/ieee-fraud-detection/rules). The IEEE-CIS deployment mode also needs a reachable LLM endpoint for model-backed summaries. A model running on your laptop's loopback address is only reachable from that laptop.
+
 ## Phase 1 dataset preparation
 
 From the repository root with Python 3.10 or later:

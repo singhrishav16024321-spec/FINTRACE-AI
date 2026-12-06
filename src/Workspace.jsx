@@ -82,7 +82,7 @@ function SignIn({ onSignIn }) {
     <section className="signin-identity">
       <div className="brand"><span className="brand-icon"><Workflow size={24} /></span><span>FINTRACE<span className="brand-ai">AI</span><small>Financial Intelligence</small></span></div>
       <div><h1>Payment risk workspace</h1><p>Review flagged payments, examine source evidence, and keep track of your investigations.</p></div>
-      <p className="signin-source"><ShieldCheck size={17} /> IEEE-CIS historical payment data</p>
+      <p className="signin-source"><ShieldCheck size={17} /> Payment monitoring and investigation</p>
     </section>
     <section className="signin-form" aria-labelledby="signin-heading">
       <h2 id="signin-heading">Sign in</h2>
