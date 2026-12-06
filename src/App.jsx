@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import driftingBanknote from './assets/drifting-banknote.webp'
 import { useLocation, useNavigate } from 'react-router-dom'
 import riskConfig from '../datasets/config.json'
 import axios from 'axios'
@@ -61,6 +62,20 @@ function CaseTable({ records, onOpen }) {
       <td><button className="icon-button" onClick={() => onOpen(record)} aria-label={'Investigate ' + record.id}><ArrowUpRight size={17} /></button></td>
     </tr>)}</tbody>
   </table>{records.length === 0 && <p className="empty">No transactions match your filters.</p>}</div>
+}
+
+function RiskOverviewMotion() {
+  const band = useRef(null)
+  const [visible, setVisible] = useState(false)
+  useEffect(() => {
+    if (typeof IntersectionObserver === 'undefined') return
+    const observer = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting), { threshold: 0.16 })
+    observer.observe(band.current)
+    return () => observer.disconnect()
+  }, [])
+  return <div ref={band} className="risk-overview-motion" data-visible={visible} aria-hidden="true">
+    {[0, 1, 2, 3, 4].map(note => <img key={note} src={driftingBanknote} alt="" width="400" height="200" decoding="async" loading="lazy" />)}
+  </div>
 }
 
 function AllTransactions({ days, onOpen, priority }) {
@@ -431,6 +446,7 @@ export default function App({ user, onSignOut }) {
           </section>
           </>}
         </>}
+        {view === 'overview' && status !== 'loading' && status !== 'error' && <RiskOverviewMotion />}
         <footer>FINTRACE AI <span>{historical ? 'IEEE-CIS · Relative time' : 'Transaction monitoring'}</span></footer>
       </div>
     </main>

@@ -143,6 +143,41 @@ tbody tr:hover { background: var(--lime-wash); }
 .brief-foot { display: grid; gap: 6px; border-top: 1px solid var(--olive); margin-top: 16px; padding-top: 12px; font-size: 12px; color: var(--ash); }
 .brief-foot strong { color: var(--ivory); }
 footer { display: flex; justify-content: space-between; gap: 12px; padding: 17px 0; color: var(--muted); font-size: 11px; }
+.risk-overview-motion {
+  position: relative;
+  isolation: isolate;
+  height: clamp(84px, 11vw, 142px);
+  overflow: clip;
+  pointer-events: none;
+  margin-top: 14px;
+  background: linear-gradient(var(--canvas), var(--paper), var(--canvas));
+}
+.risk-overview-motion img {
+  position: absolute;
+  top: 0;
+  left: var(--lane);
+  width: var(--note-width);
+  height: auto;
+  opacity: .2;
+  transform: translateY(var(--rest)) rotate(var(--tilt));
+  filter: saturate(.45);
+}
+.risk-overview-motion img:nth-child(1) { --lane: 3%; --note-width: clamp(38px, 7vw, 108px); --tilt: -25deg; --rest: 22px; --drift: 35px; --delay: 0ms; }
+.risk-overview-motion img:nth-child(2) { --lane: 23%; --note-width: clamp(42px, 9vw, 130px); --tilt: 23deg; --rest: 55px; --drift: -24px; --delay: 340ms; }
+.risk-overview-motion img:nth-child(3) { --lane: 43%; --note-width: clamp(30px, 5vw, 75px); --tilt: -16deg; --rest: 12px; --drift: 26px; --delay: 130ms; }
+.risk-overview-motion img:nth-child(4) { --lane: 60%; --note-width: clamp(45px, 8vw, 120px); --tilt: 15deg; --rest: 39px; --drift: -30px; --delay: 410ms; }
+.risk-overview-motion img:nth-child(5) { --lane: 81%; --note-width: clamp(33px, 6vw, 88px); --tilt: -31deg; --rest: 12px; --drift: 18px; --delay: 210ms; }
+@media (prefers-reduced-motion: no-preference) {
+  .risk-overview-motion[data-visible="true"] img {
+    animation: risk-banknote-fall 4.3s cubic-bezier(.37, .05, .55, 1) var(--delay) both;
+  }
+  @keyframes risk-banknote-fall {
+    0% { transform: translate3d(0, -55px, 0) rotate(calc(var(--tilt) - 24deg)); opacity: 0; }
+    24% { opacity: .42; }
+    54% { transform: translate3d(var(--drift), 28px, 0) rotate(calc(var(--tilt) + 17deg)) rotateY(31deg); }
+    100% { transform: translate3d(0, var(--rest), 0) rotate(var(--tilt)); opacity: .2; }
+  }
+}
 @media (max-width: 1150px) {
   .shell { grid-template-columns: 200px minmax(0,1fr); }
   .content, .toolbar { padding-inline: 22px; }
