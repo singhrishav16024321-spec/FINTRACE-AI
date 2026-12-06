@@ -315,6 +315,7 @@ export default function App({ user, onSignOut }) {
   const [selected, setSelected] = useState(null)
   const [query, setQuery] = useState('')
   const [band, setBand] = useState('All risk levels')
+  const [attentionOnly, setAttentionOnly] = useState(false)
   const [page, setPage] = useState(0)
   const [actionError, setActionError] = useState('')
   const [returnView, setReturnView] = useState('queue')
@@ -322,7 +323,11 @@ export default function App({ user, onSignOut }) {
   const historical = source === 'ieee-cis' || Boolean(caseId)
   const critical = records.filter(record => record.risk >= criticalThreshold)
   const exposure = records.reduce((total, record) => total + record.amount, 0)
-  const filtered = records.filter(record => (band === 'All risk levels' || (record.band || riskBand(record.risk)) === band) &&
+  const attentionThreshold = riskConfig.riskBands.find(item => item.label === 'High').min
+  const attentionRecords = records.filter(record => record.risk >= attentionThreshold)
+    .sort((first, second) => second.risk - first.risk || second.timestamp - first.timestamp)
+  const queueRecords = attentionOnly ? attentionRecords : records
+  const filtered = queueRecords.filter(record => (attentionOnly || band === 'All risk levels' || (record.band || riskBand(record.risk)) === band) &&
     [record.name, record.id, record.rail, record.signal, record.city, record.accountId].some(value => value?.toLowerCase().includes(query.trim().toLowerCase())))
   const signalCounts = Object.entries(records.reduce((counts, record) => {
     counts[record.signal] = (counts[record.signal] ?? 0) + 1
@@ -410,12 +415,16 @@ export default function App({ user, onSignOut }) {
             </div>
           </> : null}
           <section className="panel queue">
-            <div className="panel-heading"><div><h2>{view === 'queue' ? 'Investigation queue' : 'Recent flagged transactions'}</h2><p>{view === 'queue' ? number(filtered.length) + ' matching records · ' + period : 'Latest transfers marked for review'}</p></div>
+            <div className="panel-heading"><div><h2>{view === 'queue' ? (attentionOnly ? 'Needs invigilator attention' : 'Investigation queue') : 'Recent flagged transactions'}</h2><p>{view === 'queue' ? number(filtered.length) + ' matching records · ' + period + (attentionOnly ? ' · Risk score ' + attentionThreshold + ' or higher' : '') : 'Latest transfers marked for review'}</p></div>
               {view === 'overview' && <button className="text-button" onClick={() => go('queue')}>View all <ArrowRight size={16} /></button>}
             </div>
+            {view === 'queue' && <div className="filters periods" role="group" aria-label="Flagged transaction sections">
+              <button type="button" aria-pressed={!attentionOnly} onClick={() => { setAttentionOnly(false); setPage(0) }}>All flagged ({number(records.length)})</button>
+              <button type="button" aria-pressed={attentionOnly} onClick={() => { setAttentionOnly(true); setBand('All risk levels'); setPage(0) }}><ShieldAlert size={14} aria-hidden="true" /> Needs invigilator attention ({number(attentionRecords.length)})</button>
+            </div>}
             {view === 'queue' && <div className="filters">
               <label><Search size={16} /><input value={query} placeholder="Search by name, ID, or channel" onChange={event => { setQuery(event.target.value); setPage(0) }} aria-label="Search flagged transactions" /></label>
-              <label><ListFilter size={16} /><select value={band} onChange={event => { setBand(event.target.value); setPage(0) }} aria-label="Risk level">{['All risk levels', 'Critical', 'High', ...(status === 'api' ? ['Medium', 'Low'] : ['Elevated'])].map(value => <option key={value}>{value}</option>)}</select></label>
+              {!attentionOnly && <label><ListFilter size={16} /><select value={band} onChange={event => { setBand(event.target.value); setPage(0) }} aria-label="Risk level">{['All risk levels', 'Critical', 'High', ...(status === 'api' ? ['Medium', 'Low'] : ['Elevated'])].map(value => <option key={value}>{value}</option>)}</select></label>}
             </div>}
             <CaseTable records={view === 'overview' ? records.slice(0, 5) : filtered.slice(page * 12, (page + 1) * 12)} onOpen={open} />
             {view === 'queue' && filtered.length > 12 && <div className="pagination"><span>Page {page + 1} of {Math.ceil(filtered.length / 12)}</span><button className="outline" disabled={page === 0} onClick={() => setPage(page - 1)}>Previous</button><button className="outline" disabled={(page + 1) * 12 >= filtered.length} onClick={() => setPage(page + 1)}>Next</button></div>}

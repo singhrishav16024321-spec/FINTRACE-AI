@@ -129,6 +129,7 @@ tbody tr:hover { background: var(--lime-wash); }
 .risk.high { background: var(--mustard-wash); color: var(--mustard-ink); }
 .risk.medium { background: var(--violet-wash); color: var(--violet); }
 .filters, .pagination { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; padding: 5px 18px 13px; }
+.filters.periods button { display: inline-flex; align-items: center; gap: 6px; white-space: normal; text-align: left; }
 .filters label { display: inline-flex; align-items: center; gap: 7px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; color: var(--olive); }
 .filters input, .filters select { border: 0; background: transparent; color: var(--ink); font-size: 12px; }
 .filters input { width: min(190px, 53vw); }
