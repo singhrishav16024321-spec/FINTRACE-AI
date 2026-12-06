@@ -33,16 +33,16 @@ function Chart({ data, detail = false, historical = false }) {
     : 'Flagged transactions over time. Exact counts are listed below.'}>
     <ResponsiveContainer width="100%" height="100%" minWidth={0}>
       <ChartType data={data} margin={{ top: 12, right: 12, left: -6, bottom: 0 }}>
-        <defs><linearGradient id="trend-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#388766" stopOpacity={0.32} /><stop offset="100%" stopColor="#388766" stopOpacity={0.025} /></linearGradient></defs>
-        <CartesianGrid vertical={false} stroke="#e3e9e1" strokeDasharray="3 4" />
+        <defs><linearGradient id="trend-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--violet)" stopOpacity={0.32} /><stop offset="100%" stopColor="var(--violet)" stopOpacity={0.025} /></linearGradient></defs>
+        <CartesianGrid vertical={false} stroke="var(--divider)" strokeDasharray="3 4" />
         <XAxis dataKey={x} tickFormatter={value => detail ? value : historical ? relativeTime(value) : date(value, data.length === 12 ? { hour: 'numeric', hourCycle: 'h23' } : undefined) + (data.length === 12 ? ':00' : '')} tickLine={false} axisLine={false} tickMargin={10} minTickGap={24} />
         <YAxis width={52} tickLine={false} axisLine={false} allowDecimals={false} tickFormatter={value => detail ? '₹' + Math.round(value / 1000) + 'k' : value} />
-        <Tooltip labelFormatter={value => detail ? value : historical ? relativeTime(value) : date(value, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })} formatter={value => detail ? money(value) : number(value)} contentStyle={{ borderRadius: 10, borderColor: '#dfe6dc' }} />
+        <Tooltip labelFormatter={value => detail ? value : historical ? relativeTime(value) : date(value, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })} formatter={value => detail ? money(value) : number(value)} contentStyle={{ borderRadius: 10, borderColor: 'var(--divider)' }} />
         {detail
-          ? <Line name="Transfer amount" type="monotone" dataKey="amount" stroke="#317454" strokeWidth={3} dot={{ r: 4, fill: '#317454' }} />
+          ? <Line name="Transfer amount" type="monotone" dataKey="amount" stroke="var(--violet)" strokeWidth={3} dot={{ r: 4, fill: 'var(--violet)' }} />
           : <>
-              <Area name="Flagged" type="monotone" dataKey="flagged" stroke="#317454" strokeWidth={2.5} fill="url(#trend-fill)" />
-              {!historical && <Area name="Critical" type="monotone" dataKey="critical" stroke="#ad5342" strokeWidth={2} strokeDasharray="5 4" fill="none" />}
+              <Area name="Flagged" type="monotone" dataKey="flagged" stroke="var(--violet)" strokeWidth={2.5} fill="url(#trend-fill)" />
+              {!historical && <Area name="Critical" type="monotone" dataKey="critical" stroke="var(--mustard-ink)" strokeWidth={2} strokeDasharray="5 4" fill="none" />}
             </>}
       </ChartType>
     </ResponsiveContainer>
