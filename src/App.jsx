@@ -35,16 +35,16 @@ function Chart({ data, detail = false, historical = false }) {
     : 'Flagged transactions over time. Exact counts are listed below.'}>
     <ResponsiveContainer width="100%" height="100%" minWidth={0}>
       <ChartType data={data} margin={{ top: 12, right: 12, left: -6, bottom: 0 }}>
-        <defs><linearGradient id="trend-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--violet)" stopOpacity={0.32} /><stop offset="100%" stopColor="var(--violet)" stopOpacity={0.025} /></linearGradient></defs>
+        <defs><linearGradient id="trend-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--action)" stopOpacity={0.32} /><stop offset="100%" stopColor="var(--action)" stopOpacity={0.025} /></linearGradient></defs>
         <CartesianGrid vertical={false} stroke="var(--divider)" strokeDasharray="3 4" />
         <XAxis dataKey={x} tickFormatter={value => detail ? value : historical ? relativeTime(value) : date(value, data.length === 12 ? { hour: 'numeric', hourCycle: 'h23' } : undefined) + (data.length === 12 ? ':00' : '')} tickLine={false} axisLine={false} tickMargin={10} minTickGap={24} />
         <YAxis width={52} tickLine={false} axisLine={false} allowDecimals={false} tickFormatter={value => detail ? '₹' + Math.round(value / 1000) + 'k' : value} />
         <Tooltip labelFormatter={value => detail ? value : historical ? relativeTime(value) : date(value, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })} formatter={value => detail ? money(value) : number(value)} contentStyle={{ borderRadius: 10, borderColor: 'var(--divider)' }} />
         {detail
-          ? <Line name="Transfer amount" type="monotone" dataKey="amount" stroke="var(--violet)" strokeWidth={3} dot={{ r: 4, fill: 'var(--violet)' }} />
+          ? <Line name="Transfer amount" type="monotone" dataKey="amount" stroke="var(--action)" strokeWidth={3} dot={{ r: 4, fill: 'var(--action)' }} />
           : <>
-              <Area name="Flagged" type="monotone" dataKey="flagged" stroke="var(--violet)" strokeWidth={2.5} fill="url(#trend-fill)" />
-              {!historical && <Area name="Critical" type="monotone" dataKey="critical" stroke="var(--mustard-ink)" strokeWidth={2} strokeDasharray="5 4" fill="none" />}
+              <Area name="Flagged" type="monotone" dataKey="flagged" stroke="var(--action)" strokeWidth={2.5} fill="url(#trend-fill)" />
+              {!historical && <Area name="Critical" type="monotone" dataKey="critical" stroke="var(--clay-ink)" strokeWidth={2} strokeDasharray="5 4" fill="none" />}
             </>}
       </ChartType>
     </ResponsiveContainer>
@@ -141,9 +141,9 @@ function CaseSummary({ id }) {
 function CohortDetails({ cohort, amount }) {
   if (!cohort) return <section className="panel"><div className="panel-heading"><h2>30-day transaction amount</h2></div><p className="empty">This payment lacks a complete card fingerprint. A cohort breakdown is unavailable.</p></section>
   const slices = [
-    { name: 'Selected payment', value: cohort.selected, color: 'var(--violet)' },
-    { name: 'Other high-risk payments', value: cohort.otherHighRisk, color: 'var(--mustard)' },
-    { name: 'Other payments', value: cohort.other, color: 'var(--sage)' },
+    { name: 'Selected payment', value: cohort.selected, color: 'var(--action)' },
+    { name: 'Other high-risk payments', value: cohort.otherHighRisk, color: 'var(--clay)' },
+    { name: 'Other payments', value: cohort.other, color: 'var(--taupe)' },
   ]
   const total = slices.reduce((sum, item) => sum + item.value, 0)
   return <section className="panel">
