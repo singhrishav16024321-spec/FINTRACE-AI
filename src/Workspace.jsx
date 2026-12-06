@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import axios from 'axios'
-import { ArrowRight, Clock3, ShieldCheck, Workflow } from 'lucide-react'
+import { ArrowRight, Clock3, Pause, Play, ShieldCheck, Workflow } from 'lucide-react'
 import { displayDate } from './workspaceActivity'
 import landingArtwork from './assets/landing-artwork.jpg'
 
@@ -24,6 +24,28 @@ export function History({ onOpen }) {
         <time dateTime={event.at}>{displayDate(event.at)}</time>
       </li>)}</ul>}
   </section>
+}
+
+function LandingAnimation() {
+  const frame = useRef(null)
+  const [visible, setVisible] = useState(typeof IntersectionObserver === 'undefined')
+  const [paused, setPaused] = useState(false)
+  useEffect(() => {
+    if (typeof IntersectionObserver === 'undefined') return
+    const observer = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting))
+    observer.observe(frame.current)
+    return () => observer.disconnect()
+  }, [])
+  return <div ref={frame} className="signin-artwork" data-playing={visible && !paused}>
+    <div className="signin-artwork-motion" aria-hidden="true">
+      <img src={landingArtwork} alt="" width="736" height="414" decoding="async" />
+      <span className="signin-artwork-light" />
+    </div>
+    <button type="button" className="artwork-toggle" onClick={() => setPaused(value => !value)}>
+      {paused ? <Play size={15} aria-hidden="true" /> : <Pause size={15} aria-hidden="true" />}
+      {paused ? 'Play animation' : 'Pause animation'}
+    </button>
+  </div>
 }
 
 function SignIn({ onSignIn }) {
@@ -59,9 +81,7 @@ function SignIn({ onSignIn }) {
         <button className="primary" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'} <ArrowRight size={17} /></button>
       </form>
     </section>
-    <div className="signin-artwork" aria-hidden="true">
-      <img src={landingArtwork} alt="" width="736" height="414" decoding="async" />
-    </div>
+    <LandingAnimation />
   </main>
 }
 
