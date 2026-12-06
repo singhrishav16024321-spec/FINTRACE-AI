@@ -44,7 +44,7 @@ function Chart({ data, detail = false, historical = false }) {
           ? <Line name="Transfer amount" type="monotone" dataKey="amount" stroke="var(--action)" strokeWidth={3} dot={{ r: 4, fill: 'var(--action)' }} />
           : <>
               <Area name="Flagged" type="monotone" dataKey="flagged" stroke="var(--action)" strokeWidth={2.5} fill="url(#trend-fill)" />
-              {!historical && <Area name="Critical" type="monotone" dataKey="critical" stroke="var(--clay-ink)" strokeWidth={2} strokeDasharray="5 4" fill="none" />}
+              {!historical && <Area name="Critical" type="monotone" dataKey="critical" stroke="var(--risk-critical)" strokeWidth={2} strokeDasharray="5 4" fill="none" />}
             </>}
       </ChartType>
     </ResponsiveContainer>
@@ -142,7 +142,7 @@ function CohortDetails({ cohort, amount }) {
   if (!cohort) return <section className="panel"><div className="panel-heading"><h2>30-day transaction amount</h2></div><p className="empty">This payment lacks a complete card fingerprint. A cohort breakdown is unavailable.</p></section>
   const slices = [
     { name: 'Selected payment', value: cohort.selected, color: 'var(--action)' },
-    { name: 'Other high-risk payments', value: cohort.otherHighRisk, color: 'var(--clay)' },
+    { name: 'Other high-risk payments', value: cohort.otherHighRisk, color: 'var(--risk-high)' },
     { name: 'Other payments', value: cohort.other, color: 'var(--taupe)' },
   ]
   const total = slices.reduce((sum, item) => sum + item.value, 0)
@@ -264,7 +264,7 @@ function Investigation({ record, onBack, backLabel, children }) {
       <div><span>Transaction amount</span><strong>{sourceAmount(record.amount)}</strong><small>Original source units</small></div>
       <div><span>Card network</span><strong>{record.rail}</strong><small>{record.cardType || 'Card type unavailable'}</small></div>
       <div><span>Device type</span><strong>{record.deviceType || 'Unavailable'}</strong><small>{record.deviceInfo || 'Device details unavailable'}</small></div>
-      <div><span>Risk score</span><strong>{record.risk == null ? 'Unavailable' : record.risk + '/100'}</strong><small>{record.band || 'Pending import'} · {record.riskCoverage}/3 signals available</small></div>
+      <div><span>Risk score</span><strong className={'risk-score-text ' + (record.band?.toLowerCase() || '')}>{record.risk == null ? 'Unavailable' : record.risk + '/100'}</strong><small>{record.band || 'Pending import'} · {record.riskCoverage}/3 signals available</small></div>
     </div>
     <div className="analysis-grid">
       <section className="panel brief"><h2>Investigation evidence</h2><p>Product code {record.product || 'unavailable'} · Relative timestamp {record.timestamp / 1000} seconds.</p>
