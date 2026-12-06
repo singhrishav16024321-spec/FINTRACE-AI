@@ -3,17 +3,17 @@
   --olive: #474d3f;
   --lime: #b2fd33;
   --violet: #4031d3;
-  --white: #fafafa;
+  --ivory: #fbf8f0;
   --ash: #a7a4a3;
   --sage: #709164;
   --mustard: #aeaa3d;
   --rail: color-mix(in srgb, var(--ink) 75%, var(--olive));
-  --canvas: color-mix(in srgb, var(--white) 94%, var(--ash));
-  --divider: color-mix(in srgb, var(--white) 70%, var(--ash));
-  --lime-wash: color-mix(in srgb, var(--lime) 21%, var(--white));
+  --canvas: color-mix(in srgb, var(--ivory) 94%, var(--ash));
+  --divider: color-mix(in srgb, var(--ivory) 70%, var(--ash));
+  --lime-wash: color-mix(in srgb, var(--lime) 21%, var(--ivory));
   --lime-hover: color-mix(in srgb, var(--lime) 80%, var(--sage));
-  --violet-wash: color-mix(in srgb, var(--violet) 9%, var(--white));
-  --mustard-wash: color-mix(in srgb, var(--mustard) 23%, var(--white));
+  --violet-wash: color-mix(in srgb, var(--violet) 9%, var(--ivory));
+  --mustard-wash: color-mix(in srgb, var(--mustard) 23%, var(--ivory));
   --mustard-ink: color-mix(in srgb, var(--mustard) 46%, var(--ink));
   font-family: Inter, "Segoe UI", sans-serif;
   color: var(--ink);
@@ -23,7 +23,7 @@
   --muted: var(--olive);
   --line: var(--divider);
   --green: var(--violet);
-  --paper: var(--white);
+  --paper: var(--ivory);
   accent-color: var(--violet);
   scrollbar-color: var(--sage) var(--canvas);
 }
@@ -36,7 +36,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 ::selection { background: var(--lime); color: var(--ink); }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .shell { display: grid; grid-template-columns: 230px minmax(0, 1fr); min-height: 100vh; }
-.sidebar { position: sticky; top: 0; height: 100dvh; display: flex; flex-direction: column; background: var(--ink); color: var(--white); padding: 25px 17px 18px; }
+.sidebar { position: sticky; top: 0; height: 100dvh; display: flex; flex-direction: column; background: var(--ink); color: var(--ivory); padding: 25px 17px 18px; }
 .brand { background: transparent; border: 0; color: inherit; display: flex; align-items: center; text-align: left; gap: 11px; padding: 0 4px; font-size: 17px; font-weight: 790; letter-spacing: -.025em; }
 .brand-icon { display: grid; place-items: center; flex: 0 0 39px; height: 39px; border-radius: 10px; color: var(--ink); background: var(--lime); }
 .brand-ai { color: var(--lime); margin-left: 4px; }
@@ -47,7 +47,7 @@ nav button { width: 100%; display: flex; gap: 10px; align-items: center; border:
 nav button.active, nav button:hover { color: var(--lime); background: var(--rail); border-color: var(--olive); }
 .side-footer { margin-top: auto; padding: 14px 6px 1px; border-top: 1px solid var(--olive); display: flex; align-items: center; gap: 10px; font-size: 12px; }
 .side-footer svg { color: var(--lime); }
-.toolbar { display: flex; justify-content: space-between; align-items: center; min-height: 62px; padding: 0 32px; border-bottom: 1px solid var(--line); background: var(--white); gap: 12px; }
+.toolbar { display: flex; justify-content: space-between; align-items: center; min-height: 62px; padding: 0 32px; border-bottom: 1px solid var(--line); background: var(--ivory); gap: 12px; }
 .breadcrumb { display: flex; align-items: center; gap: 9px; font-size: 13px; color: var(--muted); }
 .breadcrumb strong { color: var(--ink); }
 .breadcrumb svg { rotate: -90deg; }
@@ -120,7 +120,7 @@ tbody tr:hover { background: var(--lime-wash); }
 .rail { color: var(--olive); font-size: 11px; }
 .risk { align-items: center; display: inline-flex; gap: 5px; padding: 5px 7px; border-radius: 6px; background: var(--lime-wash); color: var(--olive); font-size: 11px; font-weight: 750; white-space: nowrap; }
 .risk span { font-weight: 600; }
-.risk.critical { background: var(--violet); color: var(--white); }
+.risk.critical { background: var(--violet); color: var(--ivory); }
 .risk.high { background: var(--mustard-wash); color: var(--mustard-ink); }
 .risk.medium { background: var(--violet-wash); color: var(--violet); }
 .filters, .pagination { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; padding: 5px 18px 13px; }
@@ -130,12 +130,12 @@ tbody tr:hover { background: var(--lime-wash); }
 .filters input::placeholder { color: var(--olive); }
 .pagination { padding-top: 12px; color: var(--muted); font-size: 12px; border-top: 1px solid var(--line); }
 .empty { color: var(--muted); padding: 22px 18px; font-size: 13px; }
-.brief { padding: 20px; background: var(--rail); color: var(--white); border-color: var(--rail); }
+.brief { padding: 20px; background: var(--rail); color: var(--ivory); border-color: var(--rail); }
 .brief > svg { color: var(--lime); margin-bottom: 9px; }
 .brief .demo-tag { margin-top: 10px; }
 .brief p { margin-top: 14px; line-height: 1.6; font-size: 13px; color: var(--ash); }
 .brief-foot { display: grid; gap: 6px; border-top: 1px solid var(--olive); margin-top: 16px; padding-top: 12px; font-size: 12px; color: var(--ash); }
-.brief-foot strong { color: var(--white); }
+.brief-foot strong { color: var(--ivory); }
 footer { display: flex; justify-content: space-between; gap: 12px; padding: 17px 0; color: var(--muted); font-size: 11px; }
 @media (max-width: 1150px) {
   .shell { grid-template-columns: 200px minmax(0,1fr); }
@@ -174,7 +174,7 @@ footer { display: flex; justify-content: space-between; gap: 12px; padding: 17px
   align-items: center;
   padding: clamp(24px, 6vw, 92px);
   background: var(--ink);
-  color: var(--white);
+  color: var(--ivory);
 }
 .signin-identity {
   display: grid;
@@ -193,7 +193,7 @@ footer { display: flex; justify-content: space-between; gap: 12px; padding: 17px
   border-radius: 16px;
   border-top: 5px solid var(--violet);
   color: var(--ink);
-  background: var(--white);
+  background: var(--ivory);
 }
 .signin-form h2 { font-size: 2rem; }
 .signin-form > p { color: var(--muted); margin: 8px 0 22px; font-size: .9rem; }
