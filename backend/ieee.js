@@ -19,7 +19,7 @@ function present(row) {
   }
 }
 
-export function ieeeRouter(collection, log, reviews) {
+export function ieeeRouter(collection, log, reviews, accountStates) {
   const router = express.Router()
   const options = { projection: { timestamp: 1, _id: 0 } }
   const latest = () => collection.findOne({}, { ...options, sort: { timestamp: -1 } })
@@ -100,6 +100,41 @@ export function ieeeRouter(collection, log, reviews) {
     if (log) await log(request.user, 'Viewed transaction', row.id)
     const [cohort, review] = await Promise.all([cohortHistory(row), reviews?.findOne({ _id: row.id })])
     response.json({ ...present(row), cohort, suspectedFraud: review?.suspectedFraud === true })
+  })
+  router.get('/transactions/:id/account', async (request, response) => {
+    const page = Number(request.query.page ?? 1)
+    if (!Number.isSafeInteger(page) || page < 1 || page > 50_000) return response.sendStatus(400)
+    const row = await collection.findOne({ id: request.params.id })
+    if (!row?.cohort) return response.status(404).json({ error: 'An anonymized payment account is unavailable for this transaction.' })
+    const snapshot = await latest()
+    const start = snapshot.timestamp - 365 * day
+    const scope = { cohort: row.cohort, timestamp: { $gte: start, $lte: snapshot.timestamp } }
+    const pageSize = 12
+    const [state, totals, rows] = await Promise.all([
+      accountStates?.findOne({ _id: row.cohort }),
+      collection.aggregate([
+        { $match: scope },
+        { $group: { _id: null, count: { $sum: 1 }, amount: { $sum: '$amount' }, first: { $min: '$timestamp' }, last: { $max: '$timestamp' } } },
+      ]).toArray(),
+      collection.find(scope).sort({ timestamp: -1, id: 1 }).skip((page - 1) * pageSize).limit(pageSize).toArray(),
+    ])
+    response.json({
+      profile: { reference: row.cohort.slice(0, 12), network: row.network, cardType: row.cardType,
+        frozen: state?.frozen === true, updatedAt: state?.updatedAt ?? null },
+      totals: totals[0] || { count: 0, amount: 0 }, page, pageSize, reference: snapshot.timestamp,
+      records: rows.map(present),
+    })
+  })
+  router.put('/transactions/:id/account/freeze', express.json({ limit: '2kb' }), async (request, response) => {
+    if (!accountStates) return response.sendStatus(503)
+    const { frozen } = request.body || {}
+    if (typeof frozen !== 'boolean') return response.sendStatus(400)
+    const row = await collection.findOne({ id: request.params.id }, { projection: { id: 1, cohort: 1 } })
+    if (!row?.cohort) return response.status(404).json({ error: 'An anonymized payment account is unavailable for this transaction.' })
+    const updatedAt = new Date()
+    await accountStates.updateOne({ _id: row.cohort }, { $set: { frozen, updatedAt, reviewerId: request.user._id } }, { upsert: true })
+    if (log) await log(request.user, frozen ? 'Froze simulated account' : 'Unfroze simulated account', row.id)
+    response.json({ frozen, updatedAt })
   })
   router.put('/transactions/:id/review', express.json({ limit: '2kb' }), async (request, response) => {
     if (!reviews) return response.sendStatus(503)

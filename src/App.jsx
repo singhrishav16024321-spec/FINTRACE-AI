@@ -141,7 +141,7 @@ function CohortDetails({ cohort, amount }) {
     </PieChart></ResponsiveContainer></div> : <p className="empty">No positive amounts to chart.</p>}
     <ul className="activity-list">{slices.map(item => <li key={item.name}><strong>{item.name}</strong><span>{sourceAmount(item.value)} · {total ? (item.value / total * 100).toFixed(1) : '0'}%</span></li>)}
       <li><strong>Total</strong><span>{sourceAmount(total)}</span></li></ul>
-    <details className="cohort-details"><summary>View account details</summary>
+    <details className="cohort-details"><summary>Compare with earlier payments</summary>
       <p>Anonymized card cohort {cohort.reference} · {number(cohort.count)} earlier payments in 30 days.</p>
       <p>{cohort.average === null ? 'No earlier cohort payments are available for comparison.' :
         `Earlier average: ${sourceAmount(cohort.average)}. The selected amount is ${sourceAmount(Math.abs(amount - cohort.average))} ${amount >= cohort.average ? 'above' : 'below'} that average.`}</p>
@@ -150,7 +150,59 @@ function CohortDetails({ cohort, amount }) {
   </section>
 }
 
-function CasePage({ id, onBack, backLabel, onProfile, onReview }) {
+function PaymentAccount({ id, onOpen }) {
+  const [page, setPage] = useState(1)
+  const [result, setResult] = useState({})
+  const [attempt, setAttempt] = useState(0)
+  const [update, setUpdate] = useState({})
+  useEffect(() => {
+    const controller = new AbortController()
+    axios.get('/api/transactions/' + id + '/account', { params: { page }, signal: controller.signal })
+      .then(({ data }) => { if (!controller.signal.aborted) setResult({ data, page, attempt }) })
+      .catch(() => { if (!controller.signal.aborted) setResult({ error: true, page, attempt }) })
+    return () => controller.abort()
+  }, [id, page, attempt])
+  const current = result.page === page && result.attempt === attempt ? result : {}
+  const account = current.data
+  const frozen = update.frozen ?? account?.profile.frozen
+  async function toggleFreeze() {
+    setUpdate({ frozen, busy: true })
+    try {
+      const { data } = await axios.put('/api/transactions/' + id + '/account/freeze', { frozen: !frozen })
+      setUpdate({ frozen: data.frozen, updatedAt: data.updatedAt })
+    } catch {
+      setUpdate({ frozen, error: true })
+    }
+  }
+  return <section className="panel payment-account" aria-labelledby="payment-account-heading">
+    <div className="panel-heading"><div><h2 id="payment-account-heading">Payment account profile</h2><p>Inferred from shared anonymized card attributes</p></div></div>
+    {current.error ? <p className="empty" role="alert">Could not load the account. <button className="text-button" onClick={() => setAttempt(attempt + 1)}>Retry</button></p>
+      : !account ? <p role="status" className="empty">Loading payment account…</p>
+      : <>
+        <dl className="profile-grid">
+          <div><dt>Account reference</dt><dd>{account.profile.reference}</dd></div>
+          <div><dt>Cardholder name</dt><dd>Unavailable in IEEE-CIS</dd></div>
+          <div><dt>Card network</dt><dd>{account.profile.network || 'Unavailable'}</dd></div>
+          <div><dt>Card type</dt><dd>{account.profile.cardType || 'Unavailable'}</dd></div>
+        </dl>
+        <div className="filters">
+          <button className="primary" onClick={toggleFreeze} disabled={update.busy}><ShieldAlert size={16} />{frozen ? 'Unfreeze account activity' : 'Freeze account activity'}</button>
+          <span className={frozen ? 'risk critical' : 'risk'} role="status">{frozen ? 'Frozen · Simulation' : 'Active · Simulation'}</span>
+          {(update.updatedAt || account.profile.updatedAt) && <small>{displayDate(update.updatedAt || account.profile.updatedAt)} IST</small>}
+        </div>
+        {update.error && <p role="alert" className="empty">Could not update the simulated account status. Please retry.</p>}
+        <div className="panel-heading"><div><h2>Transactions in the last year</h2><p>{number(account.totals.count)} payments · {sourceAmount(account.totals.amount)} total in source units. The dataset ends at {relativeTime(account.reference)} and covers about six months.</p></div></div>
+        <CaseTable records={account.records} onOpen={onOpen} />
+        {account.totals.count > account.pageSize && <div className="pagination">
+          <span>Page {number(page)} of {number(Math.ceil(account.totals.count / account.pageSize))}</span>
+          <button className="outline" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</button>
+          <button className="outline" disabled={page * account.pageSize >= account.totals.count} onClick={() => setPage(page + 1)}>Next</button>
+        </div>}
+      </>}
+  </section>
+}
+
+function CasePage({ id, onBack, backLabel, onOpen, onReview }) {
   const [state, setState] = useState({})
   const [retry, setRetry] = useState(0)
   const [review, setReview] = useState({})
@@ -181,11 +233,11 @@ function CasePage({ id, onBack, backLabel, onProfile, onReview }) {
   return <Investigation record={record} onBack={onBack} backLabel={backLabel}>
     <div className="filters">
       <button className="primary" disabled={review.busy} onClick={toggleReview}><Flag size={16} /> {suspected ? 'Clear suspected fraud flag' : 'Flag as suspected fraud'}</button>
-      <button className="outline" onClick={onProfile}>View investigator profile</button>
       {suspected && <span className="risk critical">Flagged for investigation</span>}
       {review.error && <p role="alert" className="form-error">Could not save the flag. Please retry.</p>}
     </div>
     <CohortDetails cohort={record.cohort} amount={record.amount} />
+    {record.cohort ? <PaymentAccount id={id} onOpen={onOpen} /> : <p className="empty">A payment account profile is unavailable for this transaction.</p>}
   </Investigation>
 }
 
@@ -289,7 +341,7 @@ export default function App({ user, onSignOut }) {
   }
   const open = record => {
     setActionError('')
-    setReturnView(['history', 'all', 'high'].includes(view) ? view : 'queue')
+    if (view !== 'detail') setReturnView(['history', 'all', 'high'].includes(view) ? view : 'queue')
     if (typeof record === 'string' || record.historical) {
       navigate('/investigations/' + encodeURIComponent(typeof record === 'string' ? record : record.id))
     } else {
@@ -333,7 +385,7 @@ export default function App({ user, onSignOut }) {
         </> : view === 'history' ? <>
           <div className="page-heading"><div><h1>Activity history</h1><p>Review actions recorded for your account.</p></div></div>
           <History onOpen={open} />
-        </> : caseId ? <CasePage key={caseId} id={caseId} onBack={() => go(returnView)} onProfile={() => go('home')} onReview={retry} backLabel={({ history: 'Activity history', all: 'All transactions', high: 'High-risk cases' })[returnView] || 'Flagged transactions'} />
+        </> : caseId ? <CasePage key={caseId} id={caseId} onBack={() => go(returnView)} onOpen={open} onReview={retry} backLabel={({ history: 'Activity history', all: 'All transactions', high: 'High-risk cases' })[returnView] || 'Flagged transactions'} />
         : view === 'detail' ? <Investigation record={selected} onBack={() => go(returnView)} backLabel="Flagged transactions" /> : <>
           <div className="page-heading">
             <div><h1>{({ overview: 'Risk overview', all: 'All transactions', high: 'High-risk cases' })[view] || 'Flagged transactions'}</h1><p>{view === 'overview' ? 'Monitor payment activity and investigate suspicious transfers.' : 'Review transfer scores and open the underlying evidence.'}</p></div>

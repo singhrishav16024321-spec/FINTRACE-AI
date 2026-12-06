@@ -57,7 +57,7 @@ Bands are Low (0–29), Medium (30–59), High (60–79) and Critical (80–100)
 
 **High-risk cases** opens the full history at 60 points and above, highest scores first. Each transaction has a shareable, authenticated investigation URL. Investigators can add cases to the flagged queue as suspected fraud or clear their review flag. Review status is stored independently of the release label and survives reimports.
 
-The 30-day amount chart compares the selected payment with earlier payments sharing all six anonymized card attributes. The chart splits earlier amounts into high-risk and other payments and displays each share of the total. Account details report this cohort and its earlier average. This grouping is a proxy, and the dataset provides no verified account ownership or cardholder profile. The case links to the signed-in investigator’s profile separately. Re-run the public import to populate card cohorts for an older snapshot.
+The 30-day amount chart compares the selected payment with earlier payments sharing all six anonymized card attributes. The payment account profile displays that cohort's reference, card network, card type, and paginated payments for the year ending at the dataset’s latest timestamp. The release covers about six months and provides no verified account ownership or cardholder names. Freeze and unfreeze persist an account-wide simulation status and log the action. Historical transactions remain available to review. Re-run the public import to populate card cohorts for an older snapshot.
 
 ### Investigator sign-in and activity
 

@@ -16,6 +16,8 @@ test('IEEE-CIS workspace signs in, summarizes a case, records activity and signs
   const email = 'qa-' + randomBytes(6).toString('hex') + '@fintrace.local'
   const password = randomBytes(18).toString('base64url')
   const users = db.collection('workspace_users')
+  const transactions = db.collection('ieee_cis_transactions')
+  const fixture = randomBytes(32).toString('hex')
   let userId
   try {
     userId = (await users.insertOne({
@@ -66,11 +68,29 @@ test('IEEE-CIS workspace signs in, summarizes a case, records activity and signs
     assert(events.some(event => event.action === 'Generated AI summary' && event.transactionId === id))
     assert(events.some(event => event.action === 'Viewed transaction' && event.transactionId === id))
     assert(events.some(event => event.action === 'Opened risk overview'))
+    const account = await (await get('/transactions/' + highCase.id + '/account', cookie)).json()
+    assert.equal(account.profile.reference, highCase.cohort.reference)
+    assert(account.totals.count >= 1)
+    assert(account.records.every(row => row.timestamp >= account.reference - 365 * 86400000))
+    assert(account.records.length <= account.pageSize)
+
+    const fixtureId = String(randomBytes(5).readUIntBE(0, 5))
+    await transactions.insertOne({ id: fixtureId, cohort: fixture, timestamp: highCase.timestamp, amount: 12 })
+    const freezePath = '/transactions/' + fixtureId + '/account/freeze'
+    for (const frozen of [true, false]) {
+      const response = await fetch(base + freezePath, { method: 'PUT',
+        headers: { 'Content-Type': 'application/json', Cookie: cookie }, body: JSON.stringify({ frozen }) })
+      assert.equal(response.status, 200)
+      const refreshed = await (await get('/transactions/' + fixtureId + '/account', cookie)).json()
+      assert.equal(refreshed.profile.frozen, frozen)
+    }
     assert.equal((await post('/auth/logout', {}, cookie)).status, 204)
     assert.equal((await get('/auth/me', cookie)).status, 401)
   } finally {
     try {
       if (userId) {
+        await transactions.deleteOne({ cohort: fixture })
+        await db.collection('ieee_account_states').deleteOne({ _id: fixture })
         await db.collection('workspace_sessions').deleteMany({ userId })
         await db.collection('workspace_activity').deleteMany({ userId })
         await users.deleteOne({ _id: userId })
