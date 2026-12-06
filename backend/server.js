@@ -1,9 +1,7 @@
 import { access } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
-import { createApp } from './app.js'
-import { connectDatabase, transactions } from './db.js'
-import { ieeeCollection, ieeeRouter } from './ieee.js'
-import { createAuth } from './auth.js'
+import { connectDatabase } from './db.js'
+import { createWorkspaceApp } from './workspace-app.js'
 
 const host = process.env.HOST || '127.0.0.1'
 const port = Number(process.env.PORT || 3001)
@@ -15,12 +13,8 @@ try {
   if (frontendDirectory) await access(new URL('../dist/index.html', import.meta.url))
   const database = await connectDatabase()
   client = database.client
-  const { db } = database
-  const auth = await createAuth(db)
-  const sourceRouter = process.env.FINTRACE_SOURCE === 'synthetic' ? undefined : ieeeRouter(
-    db.collection(ieeeCollection), auth.log, db.collection('ieee_case_reviews'), db.collection('ieee_account_states'),
-  )
-  const server = createApp(db.collection(transactions), undefined, sourceRouter, auth, frontendDirectory).listen(port, host, () => {
+  const app = await createWorkspaceApp(database.db, frontendDirectory)
+  const server = app.listen(port, host, () => {
     console.log(`FINTRACE API listening at http://${host}:${port}`)
   })
   server.once('error', async error => {

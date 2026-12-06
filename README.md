@@ -12,6 +12,31 @@ npm.cmd run dev
 
 Open the local URL printed by Vite. Run `npm.cmd run lint` and `npm.cmd run build` to check the source and produce the static build.
 
+## Deploy a public demo on Vercel
+
+Create a MongoDB Atlas database and database user. Configure Atlas network access for your machine during setup and for your Vercel deployment. Include your database name in the Atlas connection URI. Save it in the ignored `backend/.env` as `MONGODB_URI`.
+
+From the repository root, seed that database and create a demo investigator:
+
+```powershell
+npm.cmd --prefix backend ci
+python datasets/generate.py
+npm.cmd --prefix backend run import
+npm.cmd --prefix backend run create-user -- demo@fintrace.local "Demo Investigator" investigator
+```
+
+Import the GitHub repository as a Vercel project. Select **Vite**, keep **Root Directory** at the repository root, and use **Node.js 24.x**. The checked-in `vercel.json` sets the install and build commands, deploys `dist`, sends `/api/*` to the Express function, and supports investigation links.
+
+Set these in **Vercel → Project Settings → Environment Variables** for Production and any Preview environments you want to use:
+
+| Variable | Value |
+| --- | --- |
+| `MONGODB_URI` | Your Atlas URI with the database name |
+| `FINTRACE_SOURCE` | `synthetic` |
+| `SECURE_COOKIES` | `true` |
+
+Deploy and open the `vercel.app` URL. Sign in with the credentials from the ignored file printed by `create-user`. The public demo uses synthetic data and rule-based briefs. For the IEEE-CIS version, confirm the permitted audience before hosting the records, and use a reachable LLM endpoint if you need model-backed summaries.
+
 ## Deploy a public demo on Render
 
 Create a MongoDB Atlas database and a database user. Allow the local machine during setup and the Render service's outbound IP ranges for ongoing access. Include the database name, such as `fintrace_ai`, in the Atlas URI. Store it as `MONGODB_URI` in the ignored `backend/.env` for local setup.
